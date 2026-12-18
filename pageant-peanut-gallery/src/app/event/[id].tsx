@@ -4,7 +4,7 @@ import { defaultCategories, defaultContestants, type EventCategory, type Pageant
 import { loadUserEvent, subscribeToEvents, updateEventScorecard } from '@/utils/user-events';
 import { loadEventDraft, saveEventDraft, loadEventBallots, submitEventBallot, subscribeToEventBallots, type EventDraft, type SubmittedBallot } from '@/utils/event-persistence';
 import { useAuth } from '@/utils/auth-context';
-import { loadUserProfile, type UserProfile } from '@/utils/user-profile';
+import { loadJudgeName, saveJudgeName } from '@/utils/judge-name';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -31,7 +31,7 @@ export default function EventScorecardScreen() {
   const [scores, setScores] = useState<Record<string, number[]>>({});
   const [winners, setWinners] = useState<Record<string, string>>({});
   const [ballots, setBallots] = useState<SubmittedBallot[]>([]);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [judgeName, setJudgeName] = useState('');
   const [loadingEvent, setLoadingEvent] = useState(true);
   const [error, setError] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -53,15 +53,15 @@ export default function EventScorecardScreen() {
     let mounted = true;
     if (!user) return;
     setLoadingEvent(true); setLoadedEventId(null); setEvent(null); setError('');
-    Promise.all([loadUserEvent(eventId), loadEventDraft(eventId, user.id), loadEventBallots(eventId), loadUserProfile(user.id, user.email)])
-      .then(([found, draft, savedBallots, savedProfile]) => {
+    Promise.all([loadUserEvent(eventId), loadEventDraft(eventId, user.id), loadEventBallots(eventId)])
+      .then(([found, draft, savedBallots]) => {
         if (!mounted) return;
         if (!found) { setError('This event could not be found. It may have been removed.'); return; }
         setEvent(found);
         setCategories(found.categories.length ? found.categories : defaultCategories);
         setContestants(found.contestants.length ? found.contestants : defaultContestants);
         setScores(draft?.scores ?? {}); setWinners(draft?.winners ?? {});
-        setBallots(savedBallots); setProfile(savedProfile);
+        setBallots(savedBallots); setJudgeName(loadJudgeName());
         setLoadedEventId(eventId);
       }).catch((value: unknown) => {
         if (mounted) setError(value instanceof Error ? value.message : 'Could not load this event.');
@@ -189,10 +189,13 @@ export default function EventScorecardScreen() {
   };
 
   const submitBallot = async () => {
-    if (!event || !user || !profile) return;
+    if (!event || !user) return;
+    const submittingName = judgeName.trim();
+    if (!submittingName) { setError('Enter your name to submit this ballot.'); return; }
     setSubmitting(true); setError('');
     try {
-      const ballot = await submitEventBallot(event.id, user.id, profile.username, {
+      saveJudgeName(submittingName);
+      const ballot = await submitEventBallot(event.id, user.id, submittingName, {
         categories: categories.map((category) => ({ ...category })),
         scores: Object.fromEntries(Object.entries(scores).map(([number, values]) => [number, [...values]])),
         contestants: contestants.map((person) => ({ ...person })),
@@ -255,7 +258,7 @@ export default function EventScorecardScreen() {
       </ScrollView></KeyboardAvoidingView></SafeAreaView>
     </Modal>
     <Modal visible={submitOpen} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={()=>setSubmitOpen(false)}>
-      <View style={s.submitBackdrop}><View style={s.submitCard}><Text style={s.kicker}>SUBMITTING BALLOT FOR</Text><Text style={s.submitTitle}>{event.name}</Text><Text style={s.submitNameInput}>Judge: @{profile?.username ?? 'your profile'}</Text><View style={s.submitActions}><Pressable onPress={()=>setSubmitOpen(false)} style={s.submitCancel}><Text style={s.submitCancelText}>CANCEL</Text></Pressable><Pressable disabled={submitting} onPress={()=>void submitBallot()} style={[s.submitConfirm,submitting&&{opacity:.6}]}>{submitting?<ActivityIndicator color={ink}/>:<Text style={s.submitConfirmText}>SUBMIT BALLOT</Text>}</Pressable></View></View></View>
+      <View style={s.submitBackdrop}><View style={s.submitCard}><Text style={s.kicker}>SUBMITTING BALLOT FOR</Text><Text style={s.submitTitle}>{event.name}</Text><Text style={[s.kicker,{marginTop:16}]}>YOUR NAME ON THIS BALLOT</Text><TextInput value={judgeName} onChangeText={setJudgeName} autoCapitalize="words" autoCorrect={false} maxLength={60} placeholder="Enter your name" placeholderTextColor={muted} style={s.submitNameInput}/>{Boolean(error)&&<Text accessibilityRole="alert" style={{color:'#9C3535',fontSize:11,marginTop:8}}>{error}</Text>}<View style={s.submitActions}><Pressable onPress={()=>setSubmitOpen(false)} style={s.submitCancel}><Text style={s.submitCancelText}>CANCEL</Text></Pressable><Pressable disabled={submitting||!judgeName.trim()} onPress={()=>void submitBallot()} style={[s.submitConfirm,(submitting||!judgeName.trim())&&{opacity:.6}]}>{submitting?<ActivityIndicator color={ink}/>:<Text style={s.submitConfirmText}>SUBMIT BALLOT</Text>}</Pressable></View></View></View>
     </Modal>
     <Modal visible={historyOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setHistoryOpen(false)}>
       <SafeAreaView style={s.modalSafe}><ScrollView contentContainerStyle={s.modalPage}>

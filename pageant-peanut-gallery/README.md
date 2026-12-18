@@ -21,7 +21,7 @@ The project uses Expo Router's server output for dynamic event scorecard pages. 
 
 ## Supabase setup
 
-The app uses Supabase Auth and Postgres for accounts, shared events, profiles, and submitted ballots. Set these public client values in `.env.local` (the file is ignored by Git):
+The app uses anonymous Supabase Auth sessions and Postgres for shared events, profiles, and submitted ballots. Judges do not need to create an account or enter an email. Their browser or device keeps a guest session, and they choose the name shown on each ballot. In the Supabase dashboard, enable **Authentication → Sign In / Providers → Anonymous Sign-Ins**. Set these public client values in `.env.local` (the file is ignored by Git):
 
 ```dotenv
 EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
@@ -34,7 +34,7 @@ After changing the database, keep the local Supabase migration history in sync b
 
 ## Shared judging
 
-Signed-in users can search all events, open the event scorecard, and submit individual ballots. Event owners can edit event details and their scorecard. Event changes and ballot submissions are subscribed to in real time. A judge's unfinished ballot is saved locally in that judge's browser or device; submitted ballots are stored in Supabase and appear in the event archive.
+Judges can search all events, open the event scorecard, enter a name, and submit individual ballots without creating an account. Event owners can edit event details and their scorecard. Event changes and ballot submissions are subscribed to in real time. A judge's unfinished ballot and display name are saved locally in that judge's browser or device; submitted ballots are stored in Supabase and appear in the event archive.
 
 ## Stack
 

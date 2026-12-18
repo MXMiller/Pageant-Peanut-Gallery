@@ -184,6 +184,7 @@
 
   "auth": {
     "enabled": true,
+    "enable_anonymous_sign_ins": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
     "site_url": "http://localhost:8081",

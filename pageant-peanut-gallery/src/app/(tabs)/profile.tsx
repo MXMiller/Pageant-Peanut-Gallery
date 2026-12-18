@@ -5,13 +5,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/utils/auth-context';
 import { loadMyBallots, type ArchivedBallot } from '@/utils/event-persistence';
 import { loadUserProfile, saveUserProfile, type UserProfile } from '@/utils/user-profile';
+import { loadJudgeName, saveJudgeName } from '@/utils/judge-name';
 
 const ink = '#151515', gold = '#C6A24A', muted = '#776E5B', paper = '#FAF9F6';
 
 export default function ProfileScreen() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [draft, setDraft] = useState<UserProfile | null>(null);
+  const [judgeName, setJudgeName] = useState('');
+  const [draftName, setDraftName] = useState('');
   const [editing, setEditing] = useState(false);
   const [ballots, setBallots] = useState<ArchivedBallot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,8 +24,9 @@ export default function ProfileScreen() {
   const refresh = useCallback(async () => {
     if (!user) return;
     try {
-      const [savedProfile, savedBallots] = await Promise.all([loadUserProfile(user.id, user.email), loadMyBallots(user.id)]);
-      setProfile(savedProfile); setDraft(savedProfile); setBallots(savedBallots); setError('');
+      const [savedProfile, savedBallots] = await Promise.all([loadUserProfile(user.id), loadMyBallots(user.id)]);
+      const savedName = loadJudgeName();
+      setProfile(savedProfile); setDraft(savedProfile); setJudgeName(savedName); setDraftName(savedName); setBallots(savedBallots); setError('');
     } catch (value) {
       setError(value instanceof Error ? value.message : 'Could not load your profile.');
     } finally { setLoading(false); }
@@ -32,10 +36,9 @@ export default function ProfileScreen() {
 
   const save = async () => {
     if (!draft || !user) return;
-    const next = { ...draft, username: draft.username.trim().replace(/^@/, ''), title: draft.title.trim() || 'Peanut Gallery Judge' };
-    if (!next.username) { setError('Choose a username first.'); return; }
+    const next = { ...draft, title: draft.title.trim() || 'Peanut Gallery Judge' };
     setSaving(true); setError('');
-    try { await saveUserProfile(next); setProfile(next); setDraft(next); setEditing(false); }
+    try { saveJudgeName(draftName); await saveUserProfile(next); setProfile(next); setDraft(next); setJudgeName(draftName.trim()); setDraftName(draftName.trim()); setEditing(false); }
     catch (value) { setError(value instanceof Error ? value.message : 'Could not save your profile.'); }
     finally { setSaving(false); }
   };
@@ -43,13 +46,13 @@ export default function ProfileScreen() {
   if (loading) return <SafeAreaView style={s.safe} edges={['top']}><ActivityIndicator color={gold} style={{ marginTop: 60 }} /></SafeAreaView>;
 
   return <SafeAreaView style={s.safe} edges={['top']}><ScrollView contentContainerStyle={s.page}>
-    <View style={s.top}><View><Text style={s.kicker}>PAGEANT PEANUT GALLERY</Text><Text style={s.brand}>Your profile</Text></View><View style={s.topActions}><Pressable onPress={() => { if (profile) { setDraft(profile); setEditing(true); } }} style={s.editButton}><Text style={s.editText}>EDIT PROFILE</Text></Pressable><Pressable onPress={() => { void signOut(); }} style={s.signOutButton}><Text style={s.signOutText}>SIGN OUT</Text></Pressable></View></View>
-    <View style={s.profileCard}><View style={s.avatar}><Text style={s.initial}>{(profile?.username[0] || 'P').toUpperCase()}</Text></View><Text style={s.username}>@{profile?.username ?? 'judge'}</Text><Text style={s.title}>{profile?.title ?? 'Peanut Gallery Judge'}</Text><View style={s.goldRule}/><Text style={s.profileCaption}>Unofficially judging pageants since today.</Text><Text style={s.email}>{user?.email}</Text></View>
+    <View style={s.top}><View><Text style={s.kicker}>PAGEANT PEANUT GALLERY</Text><Text style={s.brand}>Your profile</Text></View><Pressable onPress={() => { if (profile) { setDraft(profile); setDraftName(judgeName); setEditing(true); } }} style={s.editButton}><Text style={s.editText}>EDIT PROFILE</Text></Pressable></View>
+    <View style={s.profileCard}><View style={s.avatar}><Text style={s.initial}>{(judgeName[0] || 'P').toUpperCase()}</Text></View><Text style={s.username}>{judgeName || 'Choose your ballot name'}</Text><Text style={s.title}>{profile?.title ?? 'Peanut Gallery Judge'}</Text><View style={s.goldRule}/><Text style={s.profileCaption}>Unofficially judging pageants since today.</Text></View>
     {Boolean(error) && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     <View style={s.sectionHead}><View><Text style={s.kicker}>YOUR SUBMISSIONS</Text><Text style={s.sectionTitle}>Submitted ballots</Text></View><Text style={s.count}>{ballots.length}</Text></View>
     {ballots.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>No ballots yet</Text><Text style={s.emptyText}>Your submitted event ballots will appear here.</Text></View> : ballots.map(({ event, ballot }) => <Link key={ballot.id} href={{ pathname: '/event/[id]', params: { id: event.id } }} asChild><Pressable style={s.ballotCard}><View style={s.ballotTop}><Text style={s.ballotDate}>{new Date(ballot.submittedAt).toLocaleDateString()}</Text><Text style={s.open}>OPEN EVENT →</Text></View><Text style={s.ballotEvent}>{event.name}</Text><Text style={s.byline}>Submitted by {ballot.submittedBy || profile?.username}</Text><View style={s.ballotStats}><Text style={s.stat}>{ballot.contestants.length} contestants</Text><Text style={s.statDot}>·</Text><Text style={s.stat}>{ballot.categories.filter((category) => category.kind === 'score').length} categories</Text><Text style={s.statDot}>·</Text><Text style={s.stat}>{ballot.categories.filter((category) => category.kind === 'award').length} awards</Text></View></Pressable></Link>)}
   </ScrollView>
-  <Modal visible={editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(false)}><SafeAreaView style={s.modalSafe}><ScrollView contentContainerStyle={s.modalPage}><View style={s.sectionHead}><View><Text style={s.kicker}>PROFILE SETTINGS</Text><Text style={s.sectionTitle}>Edit profile</Text></View><Pressable onPress={() => setEditing(false)}><Text style={s.cancel}>CANCEL</Text></Pressable></View><Text style={s.fieldLabel}>USERNAME</Text><TextInput autoCapitalize="none" value={draft?.username ?? ''} onChangeText={(username) => setDraft((old) => old ? { ...old, username } : old)} placeholder="Your username" style={s.field}/><Text style={s.fieldLabel}>TITLE</Text><TextInput value={draft?.title ?? ''} onChangeText={(title) => setDraft((old) => old ? { ...old, title } : old)} placeholder="Your pageant title" style={s.field}/>{Boolean(error) && <Text style={s.error}>{error}</Text>}<Pressable disabled={saving} onPress={save} style={[s.saveButton, saving && { opacity: 0.6 }]}>{saving ? <ActivityIndicator color={ink}/> : <Text style={s.saveText}>SAVE PROFILE</Text>}</Pressable></ScrollView></SafeAreaView></Modal>
+  <Modal visible={editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(false)}><SafeAreaView style={s.modalSafe}><ScrollView contentContainerStyle={s.modalPage}><View style={s.sectionHead}><View><Text style={s.kicker}>PROFILE SETTINGS</Text><Text style={s.sectionTitle}>Edit profile</Text></View><Pressable onPress={() => setEditing(false)}><Text style={s.cancel}>CANCEL</Text></Pressable></View><Text style={s.fieldLabel}>YOUR NAME ON BALLOTS</Text><TextInput autoCapitalize="words" value={draftName} onChangeText={setDraftName} placeholder="Your name" style={s.field}/><Text style={s.fieldLabel}>TITLE</Text><TextInput value={draft?.title ?? ''} onChangeText={(title) => setDraft((old) => old ? { ...old, title } : old)} placeholder="Your pageant title" style={s.field}/>{Boolean(error) && <Text style={s.error}>{error}</Text>}<Pressable disabled={saving} onPress={save} style={[s.saveButton, saving && { opacity: 0.6 }]}>{saving ? <ActivityIndicator color={ink}/> : <Text style={s.saveText}>SAVE PROFILE</Text>}</Pressable></ScrollView></SafeAreaView></Modal>
   </SafeAreaView>;
 }
 
