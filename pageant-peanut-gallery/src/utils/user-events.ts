@@ -70,6 +70,17 @@ export async function updateUserEvent(id: string, ownerId: string, event: Pick<P
   if (error) throw error;
 }
 
+export async function deleteUserEvent(id: string, ownerId: string): Promise<void> {
+  const { data, error } = await supabase.from('events')
+    .delete()
+    .eq('id', id)
+    .eq('owner_id', ownerId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Only the event creator can delete this event.');
+}
+
 export async function updateEventScorecard(id: string, ownerId: string, categories: EventCategory[], contestants: Contestant[]): Promise<void> {
   const { error } = await supabase.from('events').update({
     categories,
@@ -80,7 +91,7 @@ export async function updateEventScorecard(id: string, ownerId: string, categori
 }
 
 export function subscribeToEvents(onChange: () => void) {
-  const channel = supabase.channel('shared-events')
+  const channel = supabase.channel(`shared-events-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, onChange)
     .subscribe();
   return () => { void supabase.removeChannel(channel); };

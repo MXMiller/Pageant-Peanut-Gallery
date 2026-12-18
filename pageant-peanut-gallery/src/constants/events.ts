@@ -14,14 +14,13 @@ export type EventCategory = { id: string; name: string; hint: string; kind: 'sco
 export type Contestant = { name: string; number: string; color: string };
 
 export const defaultCategories: EventCategory[] = [
-  { id: 'walk', name: 'Walk of questionable confidence', hint: 'The runway is a state of mind', kind: 'score' },
-  { id: 'answer', name: 'Answer to a question nobody asked', hint: 'Bold. Unclear. Unforgettable.', kind: 'score' },
-  { id: 'gown', name: 'Gown with main-character energy', hint: 'Fabric doing the absolute most', kind: 'score' },
-  { id: 'crowd', name: 'Crowd control', hint: 'Did the aunties stand up?', kind: 'score' },
+  { id: 'category-1', name: 'Good at thing', hint: '', kind: 'score' },
+  { id: 'category-2', name: 'Bad at other thing', hint: '', kind: 'score' },
+  { id: 'category-c', name: 'Absolutely abysmal at something else', hint: '', kind: 'score' },
 ];
 
 export const defaultContestants: Contestant[] = [
-  { name: 'Olivia Bennett', number: '01', color: '#C7D9D1' },
-  { name: 'Emma Carter', number: '02', color: '#E8C1A8' },
-  { name: 'Sophia Miller', number: '03', color: '#C8C5E0' },
+  { name: 'The first one', number: '01', color: '#C7D9D1' },
+  { name: 'The other one', number: '02', color: '#E8C1A8' },
+  { name: 'The other other one', number: '03', color: '#C8C5E0' },
 ];

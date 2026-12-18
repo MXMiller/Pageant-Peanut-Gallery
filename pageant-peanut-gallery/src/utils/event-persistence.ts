@@ -88,21 +88,23 @@ export async function loadEventBallots(eventId: string): Promise<SubmittedBallot
 }
 
 export async function submitEventBallot(eventId: string, judgeId: string, judgeUsername: string, ballot: Omit<SubmittedBallot, 'id' | 'eventId' | 'judgeId' | 'submittedAt' | 'submittedBy'>): Promise<SubmittedBallot> {
-  const { data, error } = await supabase.from('ballots').insert({
+  const { data, error } = await supabase.from('ballots').upsert({
     event_id: eventId,
     judge_id: judgeId,
     judge_username: judgeUsername,
+    judge_name_key: judgeUsername.trim().toLowerCase(),
+    submitted_at: new Date().toISOString(),
     categories: ballot.categories,
     contestants: ballot.contestants,
     scores: ballot.scores,
     winners: ballot.winners,
-  }).select('*').single();
+  }, { onConflict: 'event_id,judge_name_key' }).select('*').single();
   if (error) throw error;
   return toBallot(data as Record<string, unknown>);
 }
 
 export function subscribeToEventBallots(eventId: string, onChange: () => void) {
-  const channel = supabase.channel(`event-ballots-${eventId}`)
+  const channel = supabase.channel(`event-ballots-${eventId}-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'ballots', filter: `event_id=eq.${eventId}` }, onChange)
     .subscribe();
   return () => { void supabase.removeChannel(channel); };
