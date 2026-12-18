@@ -6,7 +6,7 @@ export default function AnnouncementBanner() {
       <View style={s.inner}>
         <Text style={s.kicker}>SOMEONE WHO DOESN'T CARE ABOUT PAGEANTS PRESENTS</Text>
         <View style={s.rule} />
-        <Text adjustsFontSizeToFit numberOfLines={1} minimumFontScale={0.72} style={s.title}>Pageant Peanut Gallery</Text>
+        <Text style={s.title}>Pageant Peanut Gallery</Text>
         <Text style={s.subtitle}>a very offical and proffesonal pagent scoring thing</Text>
         <View style={s.bottomRule} />
         <Text style={s.footer}>Get your peanuts ready...</Text>
