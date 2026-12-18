@@ -60,13 +60,13 @@ export async function createUserEvent(ownerId: string, event: Pick<PageantEvent,
   return toPageantEvent(data as EventRow);
 }
 
-export async function updateUserEvent(id: string, ownerId: string, event: Pick<PageantEvent, 'name' | 'subtitle' | 'venue'>): Promise<void> {
+export async function updateUserEvent(id: string, event: Pick<PageantEvent, 'name' | 'subtitle' | 'venue'>): Promise<void> {
   const { error } = await supabase.from('events').update({
     name: event.name,
     subtitle: event.subtitle,
     venue: event.venue,
     updated_at: new Date().toISOString(),
-  }).eq('id', id).eq('owner_id', ownerId);
+  }).eq('id', id);
   if (error) throw error;
 }
 
@@ -81,12 +81,12 @@ export async function deleteUserEvent(id: string, ownerId: string): Promise<void
   if (!data) throw new Error('Only the event creator can delete this event.');
 }
 
-export async function updateEventScorecard(id: string, ownerId: string, categories: EventCategory[], contestants: Contestant[]): Promise<void> {
+export async function updateEventScorecard(id: string, categories: EventCategory[], contestants: Contestant[]): Promise<void> {
   const { error } = await supabase.from('events').update({
     categories,
     contestants,
     updated_at: new Date().toISOString(),
-  }).eq('id', id).eq('owner_id', ownerId);
+  }).eq('id', id);
   if (error) throw error;
 }
 
