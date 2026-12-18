@@ -17,8 +17,11 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  const emailRedirectTo = () => typeof window !== 'undefined' ? window.location.origin : undefined;
 
   if (!loading && session) return <Redirect href="/" />;
 
@@ -33,7 +36,7 @@ export default function LoginScreen() {
           password,
           options: {
             data: { username: username.trim().replace(/^@/, '') },
-            emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+            emailRedirectTo: emailRedirectTo(),
           },
         });
         if (authError) throw authError;
@@ -46,6 +49,25 @@ export default function LoginScreen() {
       setError(value instanceof Error ? value.message : 'Could not connect to your account. Please try again.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const resendConfirmation = async () => {
+    setResending(true);
+    setMessage('');
+    setError('');
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: emailRedirectTo() },
+      });
+      if (resendError) throw resendError;
+      setMessage('If this address has a pending signup, a new confirmation email is on its way.');
+    } catch (value) {
+      setError(value instanceof Error ? value.message : 'Could not resend the confirmation email. Please try again later.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -68,6 +90,9 @@ export default function LoginScreen() {
           <Pressable disabled={busy || !email.trim() || !password || (mode === 'sign-up' && !username.trim())} onPress={submit} style={[styles.submit, (busy || !email.trim() || !password || (mode === 'sign-up' && !username.trim())) && styles.disabled]}>
             {busy ? <ActivityIndicator color={ink} /> : <Text style={styles.submitText}>{mode === 'sign-in' ? 'SIGN IN' : 'CREATE ACCOUNT'}</Text>}
           </Pressable>
+          {mode === 'sign-up' && <Pressable disabled={resending || !email.trim()} onPress={resendConfirmation} style={styles.resend}>
+            {resending ? <ActivityIndicator color={ink} /> : <Text style={[styles.resendText, (!email.trim() || resending) && styles.disabledText]}>RESEND CONFIRMATION EMAIL</Text>}
+          </Pressable>}
           <Text style={styles.foot}>Your name will appear beside the ballots you submit.</Text>
         </View>
       </ScrollView>
@@ -92,6 +117,9 @@ const styles = StyleSheet.create({
   field: { height: 46, borderWidth: 1, borderColor: '#D8CCAC', borderRadius: 5, paddingHorizontal: 11, backgroundColor: paper, fontSize: 13, color: ink },
   submit: { height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: gold, borderRadius: 5, marginTop: 20 },
   submitText: { fontSize: 10, fontWeight: '900', letterSpacing: 1, color: ink },
+  resend: { minHeight: 38, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  resendText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5, color: ink, textDecorationLine: 'underline' },
+  disabledText: { opacity: 0.45 },
   disabled: { opacity: 0.5 },
   message: { fontSize: 11, lineHeight: 16, color: '#426045', marginTop: 11 },
   error: { fontSize: 11, lineHeight: 16, color: '#9C3535', marginTop: 11 },
