@@ -1,0 +1,56 @@
+import { Link, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@/utils/auth-context';
+import { loadMyBallots, type ArchivedBallot } from '@/utils/event-persistence';
+import { loadUserProfile, saveUserProfile, type UserProfile } from '@/utils/user-profile';
+
+const ink = '#151515', gold = '#C6A24A', muted = '#776E5B', paper = '#FAF9F6';
+
+export default function ProfileScreen() {
+  const { user, signOut } = useAuth();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [draft, setDraft] = useState<UserProfile | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [ballots, setBallots] = useState<ArchivedBallot[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [savedProfile, savedBallots] = await Promise.all([loadUserProfile(user.id, user.email), loadMyBallots(user.id)]);
+      setProfile(savedProfile); setDraft(savedProfile); setBallots(savedBallots); setError('');
+    } catch (value) {
+      setError(value instanceof Error ? value.message : 'Could not load your profile.');
+    } finally { setLoading(false); }
+  }, [user]);
+
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+
+  const save = async () => {
+    if (!draft || !user) return;
+    const next = { ...draft, username: draft.username.trim().replace(/^@/, ''), title: draft.title.trim() || 'Peanut Gallery Judge' };
+    if (!next.username) { setError('Choose a username first.'); return; }
+    setSaving(true); setError('');
+    try { await saveUserProfile(next); setProfile(next); setDraft(next); setEditing(false); }
+    catch (value) { setError(value instanceof Error ? value.message : 'Could not save your profile.'); }
+    finally { setSaving(false); }
+  };
+
+  if (loading) return <SafeAreaView style={s.safe} edges={['top']}><ActivityIndicator color={gold} style={{ marginTop: 60 }} /></SafeAreaView>;
+
+  return <SafeAreaView style={s.safe} edges={['top']}><ScrollView contentContainerStyle={s.page}>
+    <View style={s.top}><View><Text style={s.kicker}>PAGEANT PEANUT GALLERY</Text><Text style={s.brand}>Your profile</Text></View><View style={s.topActions}><Pressable onPress={() => { if (profile) { setDraft(profile); setEditing(true); } }} style={s.editButton}><Text style={s.editText}>EDIT PROFILE</Text></Pressable><Pressable onPress={() => { void signOut(); }} style={s.signOutButton}><Text style={s.signOutText}>SIGN OUT</Text></Pressable></View></View>
+    <View style={s.profileCard}><View style={s.avatar}><Text style={s.initial}>{(profile?.username[0] || 'P').toUpperCase()}</Text></View><Text style={s.username}>@{profile?.username ?? 'judge'}</Text><Text style={s.title}>{profile?.title ?? 'Peanut Gallery Judge'}</Text><View style={s.goldRule}/><Text style={s.profileCaption}>Unofficially judging pageants since today.</Text><Text style={s.email}>{user?.email}</Text></View>
+    {Boolean(error) && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    <View style={s.sectionHead}><View><Text style={s.kicker}>YOUR SUBMISSIONS</Text><Text style={s.sectionTitle}>Submitted ballots</Text></View><Text style={s.count}>{ballots.length}</Text></View>
+    {ballots.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>No ballots yet</Text><Text style={s.emptyText}>Your submitted event ballots will appear here.</Text></View> : ballots.map(({ event, ballot }) => <Link key={ballot.id} href={{ pathname: '/event/[id]', params: { id: event.id } }} asChild><Pressable style={s.ballotCard}><View style={s.ballotTop}><Text style={s.ballotDate}>{new Date(ballot.submittedAt).toLocaleDateString()}</Text><Text style={s.open}>OPEN EVENT →</Text></View><Text style={s.ballotEvent}>{event.name}</Text><Text style={s.byline}>Submitted by {ballot.submittedBy || profile?.username}</Text><View style={s.ballotStats}><Text style={s.stat}>{ballot.contestants.length} contestants</Text><Text style={s.statDot}>·</Text><Text style={s.stat}>{ballot.categories.filter((category) => category.kind === 'score').length} categories</Text><Text style={s.statDot}>·</Text><Text style={s.stat}>{ballot.categories.filter((category) => category.kind === 'award').length} awards</Text></View></Pressable></Link>)}
+  </ScrollView>
+  <Modal visible={editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(false)}><SafeAreaView style={s.modalSafe}><ScrollView contentContainerStyle={s.modalPage}><View style={s.sectionHead}><View><Text style={s.kicker}>PROFILE SETTINGS</Text><Text style={s.sectionTitle}>Edit profile</Text></View><Pressable onPress={() => setEditing(false)}><Text style={s.cancel}>CANCEL</Text></Pressable></View><Text style={s.fieldLabel}>USERNAME</Text><TextInput autoCapitalize="none" value={draft?.username ?? ''} onChangeText={(username) => setDraft((old) => old ? { ...old, username } : old)} placeholder="Your username" style={s.field}/><Text style={s.fieldLabel}>TITLE</Text><TextInput value={draft?.title ?? ''} onChangeText={(title) => setDraft((old) => old ? { ...old, title } : old)} placeholder="Your pageant title" style={s.field}/>{Boolean(error) && <Text style={s.error}>{error}</Text>}<Pressable disabled={saving} onPress={save} style={[s.saveButton, saving && { opacity: 0.6 }]}>{saving ? <ActivityIndicator color={ink}/> : <Text style={s.saveText}>SAVE PROFILE</Text>}</Pressable></ScrollView></SafeAreaView></Modal>
+  </SafeAreaView>;
+}
+
+const s = StyleSheet.create({safe:{flex:1,backgroundColor:paper},page:{padding:22,paddingBottom:42,maxWidth:600,alignSelf:'center',width:'100%'},top:{height:62,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},topActions:{flexDirection:'row',alignItems:'center',gap:7},kicker:{fontSize:9,fontWeight:'900',letterSpacing:1.3,color:muted},brand:{fontFamily:'Georgia',fontSize:23,fontWeight:'700',color:ink,marginTop:4},editButton:{backgroundColor:gold,paddingHorizontal:11,paddingVertical:8,borderRadius:5},editText:{fontSize:8,fontWeight:'900',letterSpacing:.8,color:ink},signOutButton:{paddingHorizontal:8,paddingVertical:8},signOutText:{fontSize:8,fontWeight:'900',letterSpacing:.7,color:muted},profileCard:{backgroundColor:'#151515',borderRadius:10,borderWidth:1,borderColor:gold,alignItems:'center',padding:24,marginTop:18},avatar:{width:62,height:62,borderRadius:31,backgroundColor:gold,alignItems:'center',justifyContent:'center'},initial:{fontFamily:'Georgia',fontSize:28,fontWeight:'700',color:ink},username:{fontFamily:'Georgia',fontSize:23,fontWeight:'700',color:'#FFFFFF',marginTop:12},title:{fontSize:11,fontWeight:'800',letterSpacing:.8,color:gold,marginTop:5},goldRule:{width:42,height:1,backgroundColor:gold,marginVertical:14},profileCaption:{fontSize:10,color:'#E8E4DA'},email:{fontSize:9,color:'#C7C0B0',marginTop:7},error:{fontSize:11,lineHeight:16,color:'#9C3535',marginTop:11},sectionHead:{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between',marginTop:28,marginBottom:12},sectionTitle:{fontFamily:'Georgia',fontSize:22,fontWeight:'700',color:ink,marginTop:5},count:{fontSize:11,fontWeight:'900',color:gold},ballotCard:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#D8CCAC',borderRadius:7,padding:14,marginBottom:10},ballotTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},ballotDate:{fontSize:9,fontWeight:'900',letterSpacing:.7,color:'#8B6A1E'},open:{fontSize:8,fontWeight:'900',letterSpacing:.5,color:gold},ballotEvent:{fontFamily:'Georgia',fontSize:18,fontWeight:'700',color:ink,marginTop:9},byline:{fontSize:10,color:muted,marginTop:4},ballotStats:{flexDirection:'row',gap:7,alignItems:'center',marginTop:11},stat:{fontSize:9,color:muted},statDot:{fontSize:10,color:gold},empty:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#D8CCAC',borderRadius:7,padding:22,alignItems:'center'},emptyTitle:{fontFamily:'Georgia',fontSize:17,fontWeight:'700',color:ink},emptyText:{fontSize:11,color:muted,textAlign:'center',marginTop:7},modalSafe:{flex:1,backgroundColor:paper},modalPage:{padding:22},cancel:{fontSize:9,fontWeight:'900',color:muted,padding:8},fieldLabel:{fontSize:9,fontWeight:'900',letterSpacing:1,color:muted,marginTop:18,marginBottom:7},field:{height:48,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#D8CCAC',borderRadius:6,paddingHorizontal:11,fontSize:13,color:ink},saveButton:{height:48,alignItems:'center',justifyContent:'center',backgroundColor:gold,borderRadius:6,marginTop:24},saveText:{fontSize:10,fontWeight:'900',letterSpacing:.8,color:ink}});

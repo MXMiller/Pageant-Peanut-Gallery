@@ -1,56 +1,44 @@
-# Welcome to your Expo app 👋
+# Pageant Peanut Gallery
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A social pageant judging app. Judges can find shared events, score contestants on a spreadsheet style scorecard, submit ballots, compare the panel leaderboard, and pick event awards.
 
-## Get started
+## Run the web app
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Install dependencies and start Expo for web:
 
 ```bash
-npm run reset-project
+npm install
+npm run web
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Create a production web export in `dist/` with:
 
-### Other setup steps
+```bash
+npx expo export --platform web
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+The project uses Expo Router's server output for dynamic event scorecard pages. Deploy `dist/` to a host that supports Expo's server output.
 
-## Learn more
+## Supabase setup
 
-To learn more about developing your project with Expo, look at the following resources:
+The app uses Supabase Auth and Postgres for accounts, shared events, profiles, and submitted ballots. Set these public client values in `.env.local` (the file is ignored by Git):
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
 
-## Join the community
+Apply the SQL migration in `supabase/migrations/20261218002038_initial_pageant_data.sql` using the Supabase SQL Editor. It creates the profiles, events, and ballots tables, their row-level security policies, a profile-on-signup trigger, and live Postgres change publication for events and ballots.
 
-Join our community of developers creating universal apps.
+After changing the database, keep the local Supabase migration history in sync before using `supabase db push` for later migrations. The `todos` table and sample row in the initial SQL were a temporary connection check; the follow-up migration drops that table after the check.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Shared judging
+
+Signed-in users can search all events, open the event scorecard, and submit individual ballots. Event owners can edit event details and their scorecard. Event changes and ballot submissions are subscribed to in real time. A judge's unfinished ballot is saved locally in that judge's browser or device; submitted ballots are stored in Supabase and appear in the event archive.
+
+## Stack
+
+- Expo SDK 58
+- React Native and React Native Web
+- Expo Router
+- Supabase Auth, Postgres, and Realtime

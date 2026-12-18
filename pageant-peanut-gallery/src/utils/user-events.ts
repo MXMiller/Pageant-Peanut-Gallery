@@ -1,0 +1,91 @@
+import type { Contestant, EventCategory, PageantEvent } from '@/constants/events';
+import { defaultCategories, defaultContestants } from '@/constants/events';
+import { supabase } from '@/utils/supabase';
+
+type EventRow = {
+  id: string;
+  owner_id: string;
+  name: string;
+  subtitle: string;
+  venue: string;
+  status: string;
+  color: string;
+  categories: EventCategory[];
+  contestants: Contestant[];
+};
+
+function toPageantEvent(row: EventRow): PageantEvent {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    name: row.name,
+    subtitle: row.subtitle,
+    venue: row.venue,
+    status: row.status,
+    color: row.color,
+    categories: row.categories ?? [],
+    contestants: row.contestants ?? [],
+  };
+}
+
+export async function loadUserEvents(): Promise<PageantEvent[]> {
+  const { data, error } = await supabase.from('events')
+    .select('id, owner_id, name, subtitle, venue, status, color, categories, contestants')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((row) => toPageantEvent(row as EventRow));
+}
+
+export async function loadUserEvent(id: string): Promise<PageantEvent | null> {
+  const { data, error } = await supabase.from('events')
+    .select('id, owner_id, name, subtitle, venue, status, color, categories, contestants')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? toPageantEvent(data as EventRow) : null;
+}
+
+export async function createUserEvent(ownerId: string, event: Pick<PageantEvent, 'name' | 'subtitle' | 'venue' | 'status' | 'color'>): Promise<PageantEvent> {
+  const { data, error } = await supabase.from('events').insert({
+    owner_id: ownerId,
+    name: event.name,
+    subtitle: event.subtitle,
+    venue: event.venue,
+    status: event.status,
+    color: event.color,
+    categories: defaultCategories,
+    contestants: defaultContestants,
+  }).select('id, owner_id, name, subtitle, venue, status, color, categories, contestants').single();
+  if (error) throw error;
+  return toPageantEvent(data as EventRow);
+}
+
+export async function updateUserEvent(id: string, ownerId: string, event: Pick<PageantEvent, 'name' | 'subtitle' | 'venue'>): Promise<void> {
+  const { error } = await supabase.from('events').update({
+    name: event.name,
+    subtitle: event.subtitle,
+    venue: event.venue,
+    updated_at: new Date().toISOString(),
+  }).eq('id', id).eq('owner_id', ownerId);
+  if (error) throw error;
+}
+
+export async function updateEventScorecard(id: string, ownerId: string, categories: EventCategory[], contestants: Contestant[]): Promise<void> {
+  const { error } = await supabase.from('events').update({
+    categories,
+    contestants,
+    updated_at: new Date().toISOString(),
+  }).eq('id', id).eq('owner_id', ownerId);
+  if (error) throw error;
+}
+
+export function subscribeToEvents(onChange: () => void) {
+  const channel = supabase.channel('shared-events')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, onChange)
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export function mapEventRow(row: EventRow): PageantEvent {
+  return toPageantEvent(row);
+}

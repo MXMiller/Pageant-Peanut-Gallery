@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "pageant-peanut-gallery",
+    "name": "Pageant Peanut Gallery",
     "slug": "pageant-peanut-gallery",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -21,7 +21,12 @@
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "Pageant Peanut Gallery",
+      "shortName": "Peanut Gallery",
+      "description": "A playful scorecard for pageants, pageant parties, and the peanut gallery.",
+      "themeColor": "#111111",
+      "backgroundColor": "#f7f4ed"
     },
     "plugins": [
       "expo-router",
@@ -32,7 +37,8 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,
