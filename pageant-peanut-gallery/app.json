@@ -21,7 +21,6 @@
     },
     "web": {
     "output": "single",
-      "favicon": "./assets/images/favicon.png",
       "name": "Pageant Peanut Gallery",
       "shortName": "Peanut Gallery",
       "description": "A playful scorecard for pageants, pageant parties, and the peanut gallery.",
