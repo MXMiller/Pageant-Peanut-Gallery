@@ -17,3 +17,4 @@ A funny, sarcastic app for judging pageants, specifically Miss America type page
 - $10 fee to vote on official categories. Fundraiser for a special scholarship. 
 - QR-code download link?
 - Official pageant branding. 
+- Auto-mod for text fields. 
