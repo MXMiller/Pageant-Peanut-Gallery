@@ -45,7 +45,7 @@ export default function ProfileScreen() {
 
   const save = async () => {
     if (!draft || !user) return;
-    if (!/^[a-zA-Z0-9_]{3,24}$/.test(draftName.trim())) { setError('Use 3–24 letters, numbers, spaces, or underscores for your username.'); return; }
+    if (!/^[a-zA-Z0-9_ ]{3,24}$/.test(draftName.trim())) { setError('Use 3–24 letters, numbers, spaces, or underscores for your username.'); return; }
     const next = { ...draft, username: draftName.trim(), title: normalizeProfileTitle(draft.title) };
     setSaving(true); setError('');
     try { await saveUserProfile(next); saveJudgeName(next.username); setProfile(next); setDraft(next); setJudgeName(draftName.trim()); setDraftName(draftName.trim()); setEditing(false); }
