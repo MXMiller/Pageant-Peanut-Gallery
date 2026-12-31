@@ -18,3 +18,4 @@ A funny, sarcastic app for judging pageants, specifically Miss America type page
 - QR-code download link?
 - Official pageant branding. 
 - Auto-mod for text fields. 
+- Salty and roasted peanuts. 
