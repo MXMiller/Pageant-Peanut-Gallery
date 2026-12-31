@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { useColorScheme } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { AccountPromptProvider } from '@/components/account-prompt';
 import { AuthProvider, useAuth } from '@/utils/auth-context';
 
 SplashScreen.preventAutoHideAsync();
@@ -12,7 +13,7 @@ export default function RootLayout() {
   return <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
     <AuthProvider>
       <AnimatedSplashOverlay />
-      <AuthenticatedRoutes />
+      <AccountPromptProvider><AuthenticatedRoutes /></AccountPromptProvider>
     </AuthProvider>
   </ThemeProvider>;
 }

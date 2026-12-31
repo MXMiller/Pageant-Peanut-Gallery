@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,12 +7,14 @@ import { useAuth } from '@/utils/auth-context';
 import { createUserEvent, deleteUserEvent, loadEditorEventIds, loadUserEvents, subscribeToEvents, updateUserEvent } from '@/utils/user-events';
 import PageNavigation from '@/components/page-navigation';
 import AnnouncementBanner from '@/components/announcement-banner';
+import { useAccountPrompt } from '@/components/account-prompt';
 import EventEditors from '@/components/event-editors';
 
 const ink = '#151515'; const muted = '#776E5B'; const paper = '#FAF9F6'; const gold = '#C6A24A';
 
 export default function EventsScreen() {
   const { user } = useAuth();
+  const showAccountPrompt = useAccountPrompt();
   const hasAccount = !!user && !user.is_anonymous;
   const [editableIds, setEditableIds] = useState<string[]>([]);
   useEffect(()=> {
@@ -44,7 +46,7 @@ export default function EventsScreen() {
   }, [refresh]);
 
   const filtered = useMemo(() => events.filter((event) => `${event.name} ${event.subtitle} ${event.venue}`.toLowerCase().includes(query.toLowerCase())), [events, query]);
-  const openCreate = () => { if (!hasAccount) { router.push('/profile'); return; } setEditing(null); setName(''); setDate(''); setVenue(''); setError(''); setFormOpen(true); };
+  const openCreate = () => { if (!hasAccount) { showAccountPrompt(); return; } setEditing(null); setName(''); setDate(''); setVenue(''); setError(''); setFormOpen(true); };
   const openEdit = (event: PageantEvent) => { setEditing(event); setName(event.name); setDate(event.subtitle); setVenue(event.venue); setError(''); setFormOpen(true); };
 
   const saveEvent = async () => {
@@ -84,7 +86,7 @@ export default function EventsScreen() {
     <View style={s.searchRow}><View style={s.search}><Text style={s.searchIcon}>⌕</Text><TextInput value={query} onChangeText={setQuery} placeholder="Search events or venues" placeholderTextColor="#8A8A80" style={s.input} returnKeyType="search" clearButtonMode="while-editing" /></View><Pressable onPress={openCreate} style={s.addEvent}><Text style={s.addEventText}>＋ EVENT</Text></Pressable></View>
     <View style={s.section}><Text style={s.sectionTitle}>{query ? 'SEARCH RESULTS' : 'SHARED EVENTS'}</Text><Text style={s.count}>{filtered.length} EVENTS</Text></View>
     {loading ? <ActivityIndicator color={gold} style={s.loader} /> : filtered.map((event) => <View key={event.id} style={s.card}>
-      <View style={s.cardTitleRow}><Link href={{ pathname: '/event/[id]', params: { id: event.id } }} asChild><Pressable style={{flex:1,minWidth:0}}><Text style={s.eventName}>{event.name}</Text></Pressable></Link><View style={s.cardActions}><Text style={[s.status, event.status === 'LIVE NOW' && s.live]}>{event.status}</Text>{hasAccount && (event.ownerId === user?.id || editableIds.includes(event.id)) && <Pressable onPress={() => openEdit(event)}><Text style={s.editEvent}>EDIT</Text></Pressable>}</View></View>
+      <View style={s.cardTitleRow}><Link href={{ pathname: '/event/[id]', params: { id: event.id } }} asChild><Pressable style={{flex:1,minWidth:0}}><Text style={s.eventName}>{event.name}</Text></Pressable></Link><View style={s.cardActions}><Text style={[s.status, event.status === 'LIVE NOW' && s.live]}>{event.status}</Text>{(!hasAccount || event.ownerId === user?.id || editableIds.includes(event.id)) && <Pressable onPress={() => hasAccount ? openEdit(event) : showAccountPrompt()}><Text style={s.editEvent}>EDIT</Text></Pressable>}</View></View>
       <Link href={{ pathname: '/event/[id]', params: { id: event.id } }} asChild><Pressable><Text style={s.eventMeta}>{event.subtitle}</Text><View style={s.cardFoot}><Text style={s.venue}>{event.venue}</Text><Text style={s.open}>OPEN SCORECARD　→</Text></View></Pressable></Link>
     </View>)}
     {!loading && filtered.length === 0 && <View style={s.empty}><Text style={s.emptyTitle}>{query ? 'No events found' : 'No shared events yet'}</Text><Text style={s.emptyCopy}>{query ? 'Try another event name or venue.' : 'Create the first event and invite your judging panel.'}</Text>{!query && <Pressable onPress={openCreate} style={s.emptyCreate}><Text style={s.emptyCreateText}>CREATE AN EVENT</Text></Pressable>}</View>}

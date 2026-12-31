@@ -4,6 +4,7 @@ import * as Linking from 'expo-linking';
 import { defaultCategories, defaultContestants, type EventCategory, type PageantEvent } from '@/constants/events';
 import { loadUserEvent, loadEditorEventIds, subscribeToEvents, updateEventScorecard } from '@/utils/user-events';
 import { loadEventDraft, saveEventDraft, loadEventBallots, submitEventBallot, subscribeToEventBallots, type EventDraft, type SubmittedBallot } from '@/utils/event-persistence';
+import { useAccountPrompt } from '@/components/account-prompt';
 import { useAuth } from '@/utils/auth-context';
 import { loadJudgeName, saveJudgeName } from '@/utils/judge-name';
 import { loadUserProfile } from '@/utils/user-profile';
@@ -33,6 +34,7 @@ export default function EventScorecardScreen() {
     else router.replace('/(tabs)');
   };
   const { user } = useAuth();
+  const showAccountPrompt = useAccountPrompt();
   const [editableIds, setEditableIds] = useState<string[]>([]);
   useEffect(() => {
     if (!user || user.is_anonymous) { setEditableIds([]); return; }
@@ -312,7 +314,7 @@ export default function EventScorecardScreen() {
   return <SafeAreaView style={[s.safe,{backgroundColor:'#FAF9F6'}]} edges={['top']}><ScrollView contentContainerStyle={[s.page,{backgroundColor:'#FAF9F6'}]} showsVerticalScrollIndicator={false}>
     <View style={s.top}><Pressable onPress={goBackToEvents} style={s.backButton}><Text style={s.backText}>‹ EVENTS</Text></Pressable><View><Text style={s.brand}>Peanut<Text style={{ color: gold }}> Gallery</Text></Text></View><Pressable accessibilityLabel="Share event link" onPress={()=>void shareEvent()} style={s.shareButton}><Text style={s.shareButtonText}>{shareCopied?'COPIED':'SHARE'}</Text></Pressable></View>
     <View style={[s.hero,{backgroundColor:'#151515',borderColor:gold}]}><View style={s.heroCopy}><Text style={[s.eyebrow,{color:gold}]}>{event.status} · OFFICIAL SCORECARD</Text><Text style={s.heroTitle}>{event.name}</Text><Text style={s.heroSub}>{event.subtitle}{'\n'}{event.venue} · absolutely no credentials required.</Text></View></View>
-    <View style={[s.sheetTop,compactScorecardHeader&&s.sheetTopCompact]}><View><Text style={s.kicker}>SCOREBOOK · SHEET 1</Text><Text style={s.sectionTitle}>Live judging ledger</Text></View>{(canEdit || (!!user && !user.is_anonymous && event.ownerId === user.id)) && <Pressable style={[s.addCategoryButton,{backgroundColor:gold,borderColor:gold}]} onPress={()=>setManageOpen(true)}><Text style={s.addCategoryText}>EDIT SCORECARD</Text></Pressable>}</View>
+    <View style={[s.sheetTop,compactScorecardHeader&&s.sheetTopCompact]}><View><Text style={s.kicker}>SCOREBOOK · SHEET 1</Text><Text style={s.sectionTitle}>Live judging ledger</Text></View>{(!user || user.is_anonymous || canEdit || event.ownerId === user.id) && <Pressable style={[s.addCategoryButton,{backgroundColor:gold,borderColor:gold}]} onPress={()=>user && !user.is_anonymous ? setManageOpen(true) : showAccountPrompt()}><Text style={s.addCategoryText}>EDIT SCORECARD</Text></Pressable>}</View>
 
     <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.sheetScroll}><View style={s.sheetTable}>
       <View style={s.sheetRow}><View style={[s.sheetCell,s.cornerCell,{backgroundColor:gold}]}><Text style={s.cornerText}>#</Text></View><View style={[s.sheetCell,s.categoryHeader,{backgroundColor:'#F5EEDC'}]}><Text style={s.headerText}>CATEGORY</Text></View>{contestants.map((person,i)=><Pressable key={person.number} onPress={()=>{setActive(i);setSaved(false);}} style={[s.sheetCell,s.contestantHeader,i===active&&s.selectedHeader,i===active&&{backgroundColor:'#F5EEDC',borderBottomColor:'#D8CCAC'}]}><Text style={s.headerNumber}>{person.number}</Text><Text numberOfLines={1} style={s.headerName}>{person.name}</Text></Pressable>)}</View>
