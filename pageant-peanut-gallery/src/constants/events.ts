@@ -17,6 +17,7 @@ export const defaultCategories: EventCategory[] = [
   { id: 'category-1', name: 'Good at thing', hint: '', kind: 'score' },
   { id: 'category-2', name: 'Bad at other thing', hint: '', kind: 'score' },
   { id: 'category-c', name: 'Absolutely abysmal at something else', hint: '', kind: 'score' },
+  { id: 'award-1', name: 'Most likely to win something', hint: '', kind: 'award' },
 ];
 
 export const defaultContestants: Contestant[] = [
