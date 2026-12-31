@@ -19,11 +19,18 @@ export default function AccountForm({ mode }: { mode: 'login' | 'signup' }) {
     try {
       if (signup) {
         if (!/^[a-zA-Z0-9_ ]{3,24}$/.test(username.trim())) throw new Error('Use 3–24 letters, numbers, spaces, or underscores for your username.');
+        const { data: existing, error: lookupError } = await supabase.from('profiles')
+          .select('id').eq('username', username.trim()).limit(1).maybeSingle();
+        if (lookupError) throw new Error('Could not check username availability. Please try again.');
+        if (existing) throw new Error('That username is already taken. Please choose another.');
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(), password,
           options: { data: { username: username.trim() }, emailRedirectTo: authRedirect('profile') },
         });
         if (error) throw error;
+        if (data.user?.identities?.length === 0) {
+          throw new Error('Could not create an account with these details. If you already have an account, sign in or reset your password.');
+        }
         if (!data.session) {
           setUsername(''); setEmail(''); setPassword('');
           setConfirmationSent(true);

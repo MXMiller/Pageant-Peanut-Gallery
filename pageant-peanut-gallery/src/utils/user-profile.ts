@@ -22,5 +22,6 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
     username: profile.username,
     title: profile.title,
   }).eq('id', profile.id).select('id').single();
+  if (error?.code === '23505') throw new Error('That username is already taken. Please choose another.');
   if (error) throw error;
 }
