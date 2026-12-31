@@ -1,3 +1,4 @@
+import { eventFieldTypography } from '@/constants/event-field-typography';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { authErrorMessage } from '@/utils/auth-redirect';
@@ -21,7 +22,7 @@ export default function UsernameAddRows({ label, onAdd }: { label: string; onAdd
         <TextInput autoFocus value={row.name} editable={!row.busy} onChangeText={name => setRows(old => old.map(entry => entry.id === row.id ? { ...entry, name } : entry))}
           placeholder="Username" autoCapitalize="none" autoCorrect={false}
           onSubmitEditing={() => void save(row.id, row.name)}
-          style={{ flex: 1, height: 44, borderWidth: 1, borderColor: '#D8CCAC', paddingHorizontal: 10, borderRadius: 5, fontSize: 12, color: '#151515' }} />
+          style={{ flex: 1, height: 44, borderWidth: 1, borderColor: '#D8CCAC', paddingHorizontal: 10, borderRadius: 5, ...eventFieldTypography, color: '#151515' }} />
         <Pressable accessibilityRole="button" disabled={row.busy || !row.name.trim()} onPress={() => void save(row.id, row.name)} style={{ padding: 8 }}>
           {row.busy ? <ActivityIndicator color="#8B6A1E" /> : <Text style={{ color: '#8B6A1E', fontWeight: '900' }}>Save</Text>}
         </Pressable>
