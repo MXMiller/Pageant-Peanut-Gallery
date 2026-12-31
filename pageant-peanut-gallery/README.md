@@ -64,7 +64,5 @@ Apply all migrations in order, including the follow-up that removes the judging 
 - Google-maps integration for event locations. 
 - Getting event info from third party API's? 
 - $10 fee to vote on official categories. Fundraiser for a special scholarship. 
-- QR-code download link?
 - Official pageant branding. 
-- Auto-mod for text fields. 
 - Users can be Salty Peanuts and Roasted peanuts. Maybe let users join teams?
