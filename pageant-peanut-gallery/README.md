@@ -58,3 +58,13 @@ Use **QR** on an event page to display a code linking directly to that event. On
 All ballots use one scorecard and leaderboard. The Supabase text filter blocks listed offensive words in profile and event text. It also catches some common substitutions and can miss other offensive content or flag innocent text. Review the word list in the migration as needed.
 
 Apply all migrations in order, including the follow-up that removes the judging split, before deploying this version. If the earlier judging migration was already applied, the follow-up removes its restrictions and combines categories into the single scorecard. Scores previously removed by the earlier migration cannot be recovered automatically.
+
+### To-do:
+- A way to distinguish between the official categories with an official leaderboard and unofficial categories with an unofficial leaderboard. The user who made the event can edit official categories and contestants. Smooth Peanut gallery and Crunchy Peanut Gallery.
+- Google-maps integration for event locations. 
+- Getting event info from third party API's? 
+- $10 fee to vote on official categories. Fundraiser for a special scholarship. 
+- QR-code download link?
+- Official pageant branding. 
+- Auto-mod for text fields. 
+- Users can be Salty Peanuts and Roasted peanuts. Maybe let users join teams?
