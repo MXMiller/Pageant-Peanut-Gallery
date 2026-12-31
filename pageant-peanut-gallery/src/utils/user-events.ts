@@ -129,3 +129,37 @@ export async function removeEventEditor(eventId: string, userId: string): Promis
   const { error } = await supabase.from('event_editors').delete().eq('event_id', eventId).eq('user_id', userId);
   if (error) throw error;
 }
+
+export type EventDisplayRole = 'Peanut Gallery' | 'Official Judge' | 'Event Organizer';
+
+export async function loadEventRole(eventId: string, userId: string): Promise<EventDisplayRole> {
+  const { data, error } = await supabase.rpc('event_display_role', { target_event: eventId, target_user: userId });
+  if (error) throw error;
+  return data === 'Event Organizer' || data === 'Official Judge' ? data : 'Peanut Gallery';
+}
+
+export async function loadEventJudges(eventId: string): Promise<{ id: string; username: string }[]> {
+  const { data, error } = await supabase.from('event_judges').select('user_id').eq('event_id', eventId);
+  if (error) throw error;
+  const ids = (data ?? []).map(row => String(row.user_id));
+  if (!ids.length) return [];
+  const profiles = await supabase.from('profiles').select('id, username').in('id', ids);
+  if (profiles.error) throw profiles.error;
+  return (profiles.data ?? []) as { id: string; username: string }[];
+}
+
+export async function addEventJudge(eventId: string, username: string): Promise<void> {
+  const { data, error } = await supabase.from('profiles').select('id').eq('username', username.trim()).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('No account with that username was found.');
+  const result = await supabase.from('event_judges').insert({ event_id: eventId, user_id: data.id });
+  if (result.error?.code === '23505') throw new Error('This user is already an official judge.');
+  if (result.error) throw result.error;
+}
+
+export async function removeEventJudge(eventId: string, userId: string): Promise<void> {
+  const { data, error } = await supabase.from('event_judges').delete()
+    .eq('event_id', eventId).eq('user_id', userId).select('user_id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Could not remove this judge.');
+}

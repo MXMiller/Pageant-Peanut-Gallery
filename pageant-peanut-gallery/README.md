@@ -44,3 +44,9 @@ Judges can search all events, open the event scorecard, enter a name, and submit
 - React Native and React Native Web
 - Expo Router
 - Supabase Auth, Postgres, and Realtime
+
+## Event roles
+
+Event creators are Event Organizers. Existing event editors retain organizer access. Organizers can manage Official Judges by username in the event editor. Everyone else is in the Peanut Gallery. Roles are scoped to each event and recorded on ballots when submitted. Profile titles no longer control roles.
+
+Apply the migrations in `supabase/migrations/`, including `20261231200714_event_scoped_roles.sql`, before deploying the updated app.

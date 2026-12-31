@@ -8,7 +8,7 @@ A funny, sarcastic app for judging pageants, specifically Miss America type page
 - Contestants have their own page with relevant information, most importantly their overall results in users funny categories. 
 
 ### To-do:
-- A way to distinguish between the official categories with an official leaderboard and unofficial categories with an unofficial leaderboard. The user who made the event can edit official categories and contestants. 
+- A way to distinguish between the official categories with an official leaderboard and unofficial categories with an unofficial leaderboard. The user who made the event can edit official categories and contestants. Smooth Peanut gallery and Crunchy Peanut Gallery.
 - Google-maps integration for event locations. 
 - Getting event info from third party API's? 
 - $10 fee to vote on official categories. Fundraiser for a special scholarship. 
