@@ -8,9 +8,6 @@ A funny, sarcastic app for judging pageants, specifically Miss America type page
 - Contestants have their own page with relevant information, most importantly their overall results in users funny categories. 
 
 ### To-do:
-- Actual user accounts with emails and passwords. 
-- User authentication rules for editing events. 
-- User roles (event organizer, real judge, peanut gallery, etc.)
 - A way to distinguish between the official categories with an official leaderboard and unofficial categories with an unofficial leaderboard. The user who made the event can edit official categories and contestants. 
 - Google-maps integration for event locations. 
 - Getting event info from third party API's? 
