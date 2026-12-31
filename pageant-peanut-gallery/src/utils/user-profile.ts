@@ -1,7 +1,7 @@
 import { supabase } from '@/utils/supabase';
 
 export type UserProfile = { id: string; username: string; title: string };
-const defaultTitle = 'Peanut Gallery Judge';
+const defaultTitle = 'Audience Member';
 
 export async function loadUserProfile(userId: string, email?: string): Promise<UserProfile> {
   const { data, error } = await supabase.from('profiles').select('id, username, title').eq('id', userId).maybeSingle();

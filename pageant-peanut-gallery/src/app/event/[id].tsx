@@ -6,7 +6,7 @@ import { loadUserEvent, loadEditorEventIds, subscribeToEvents, updateEventScorec
 import { loadEventDraft, saveEventDraft, loadEventBallots, submitEventBallot, subscribeToEventBallots, type EventDraft, type SubmittedBallot } from '@/utils/event-persistence';
 import { useAccountPrompt } from '@/components/account-prompt';
 import { useAuth } from '@/utils/auth-context';
-import { loadJudgeName, saveJudgeName } from '@/utils/judge-name';
+import { normalizeProfileTitle } from '@/utils/profile-titles';
 import { loadUserProfile } from '@/utils/user-profile';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -48,6 +48,7 @@ export default function EventScorecardScreen() {
   const [winners, setWinners] = useState<Record<string, string>>({});
   const [ballots, setBallots] = useState<SubmittedBallot[]>([]);
   const [judgeName, setJudgeName] = useState('');
+  const [judgeTitle, setJudgeTitle] = useState('Audience Member');
   const [loadingEvent, setLoadingEvent] = useState(true);
   const [error, setError] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -79,10 +80,10 @@ export default function EventScorecardScreen() {
         setContestants(found.contestants.length ? found.contestants : defaultContestants);
         const ownSubmittedBallot = savedBallots.find((ballot) => ballot.judgeId === user.id);
         setScores(draft?.scores ?? ownSubmittedBallot?.scores ?? {}); setWinners(draft?.winners ?? ownSubmittedBallot?.winners ?? {});
-        setBallots(savedBallots); setJudgeName(user.is_anonymous ? `Anonymous ${user.id.slice(0, 8)}` : loadJudgeName());
+        setBallots(savedBallots); setJudgeName(user.is_anonymous ? `Anonymous ${user.id.slice(0, 8)}` : '');
         if (!user.is_anonymous) {
           void loadUserProfile(user.id).then(profile => {
-            if (mounted) { setJudgeName(profile.username); saveJudgeName(profile.username); }
+            if (mounted) { setJudgeName(profile.username); setJudgeTitle(normalizeProfileTitle(profile.title)); }
           }).catch(() => undefined);
         }
         setLoadedEventId(eventId);
@@ -156,10 +157,7 @@ export default function EventScorecardScreen() {
     return Math.max(0, ...Object.values(counts));
   };
   const displayedAwards = categories.filter((category) => category.kind === 'award').sort((a, b) => awardPickCount(a.id) - awardPickCount(b.id));
-  const normalizedJudgeName = judgeName.trim().toLowerCase();
-  const existingNameBallot = normalizedJudgeName
-    ? ballots.find((ballot) => (ballot.submittedBy ?? '').trim().toLowerCase() === normalizedJudgeName)
-    : undefined;
+  const existingNameBallot = ballots.find((ballot) => ballot.judgeId === user?.id);
   const popularAwardWinner = (awardId: string) => {
     const counts = ballots.reduce<Record<string, number>>((acc, ballot) => {
       const pick = ballot.winners[awardId];
@@ -263,11 +261,11 @@ export default function EventScorecardScreen() {
 
   const submitBallot = async () => {
     if (!event || !user) return;
-    const submittingName = user.is_anonymous ? `Anonymous ${user.id.slice(0, 8)}` : judgeName.trim();
-    if (!submittingName) { setError('Enter your name to submit this ballot.'); return; }
+    if (!user.is_anonymous && !judgeName) { setError('Your profile is still loading. Please try again.'); return; }
     setSubmitting(true); setError('');
     try {
-      if (!user.is_anonymous) saveJudgeName(submittingName);
+      const profile = user.is_anonymous ? null : await loadUserProfile(user.id);
+      const submittingName = profile?.username ?? `Anonymous ${user.id.slice(0, 8)}`;
       const ballot = await submitEventBallot(event.id, user.id, submittingName, {
         categories: categories.map((category) => ({ ...category })),
         scores: Object.fromEntries(Object.entries(scores).map(([number, values]) => [number, [...values]])),
@@ -348,12 +346,12 @@ export default function EventScorecardScreen() {
       </ScrollView></KeyboardAvoidingView></SafeAreaView>
     </Modal>
     <Modal visible={submitOpen} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={()=>setSubmitOpen(false)}>
-      <View style={s.submitBackdrop}><View style={s.submitCard}><Text style={s.kicker}>{existingNameBallot?'RESUBMITTING BALLOT FOR':'SUBMITTING BALLOT FOR'}</Text><Text style={s.submitTitle}>{event.name}</Text><Text style={{fontSize:12,lineHeight:18,color:ink,marginTop:14}}>Ballot submissions are final. Are you sure? Submitting again under this name will replace the previous ballot.</Text>{!user?.is_anonymous && <><Text style={[s.kicker,{marginTop:16}]}>YOUR NAME ON THIS BALLOT</Text><TextInput value={judgeName} onChangeText={(name)=>{setJudgeName(name);saveJudgeName(name);}} autoCapitalize="words" autoCorrect={false} maxLength={60} placeholder="Enter your name" placeholderTextColor={muted} style={s.submitNameInput}/></>}{Boolean(error)&&<Text accessibilityRole="alert" style={{color:'#9C3535',fontSize:11,marginTop:8}}>{error}</Text>}<View style={s.submitActions}><Pressable onPress={()=>setSubmitOpen(false)} style={s.submitCancel}><Text style={s.submitCancelText}>CANCEL</Text></Pressable><Pressable disabled={submitting||(!user?.is_anonymous&&!judgeName.trim())} onPress={()=>void submitBallot()} style={[s.submitConfirm,(submitting||(!user?.is_anonymous&&!judgeName.trim()))&&{opacity:.6}]}>{submitting?<ActivityIndicator color={ink}/>:<Text style={s.submitConfirmText}>{existingNameBallot?'CONFIRM RESUBMIT':'CONFIRM BALLOT'}</Text>}</Pressable></View></View></View>
+      <View style={s.submitBackdrop}><View style={s.submitCard}><Text style={s.kicker}>{existingNameBallot?'RESUBMITTING BALLOT FOR':'SUBMITTING BALLOT FOR'}</Text><Text style={s.submitTitle}>{event.name}</Text><Text style={{fontSize:12,lineHeight:18,color:ink,marginTop:14}}>Ballot submissions are final. Are you sure? Submitting again under this name will replace the previous ballot.</Text><Text style={[s.kicker,{marginTop:16}]}>BALLOT NAME</Text><Text style={{fontSize:15,color:ink,marginTop:4}}>{judgeName || 'Loading profile…'} · {user?.is_anonymous ? 'Audience Member' : judgeTitle}</Text>{Boolean(error)&&<Text accessibilityRole="alert" style={{color:'#9C3535',fontSize:11,marginTop:8}}>{error}</Text>}<View style={s.submitActions}><Pressable onPress={()=>setSubmitOpen(false)} style={s.submitCancel}><Text style={s.submitCancelText}>CANCEL</Text></Pressable><Pressable disabled={submitting||(!user?.is_anonymous&&!judgeName.trim())} onPress={()=>void submitBallot()} style={[s.submitConfirm,(submitting||(!user?.is_anonymous&&!judgeName.trim()))&&{opacity:.6}]}>{submitting?<ActivityIndicator color={ink}/>:<Text style={s.submitConfirmText}>{existingNameBallot?'CONFIRM RESUBMIT':'CONFIRM BALLOT'}</Text>}</Pressable></View></View></View>
     </Modal>
     <Modal visible={historyOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setHistoryOpen(false)}>
       <SafeAreaView style={s.modalSafe}><ScrollView contentContainerStyle={s.modalPage}>
         <View style={s.modalHeader}><View><Text style={s.kicker}>BALLOT ARCHIVE</Text><Text style={s.sectionTitle}>Submitted ballots</Text></View><Pressable onPress={()=>setHistoryOpen(false)} style={s.modalDone}><Text style={s.modalDoneText}>DONE</Text></Pressable></View>
-        {ballots.length===0?<Text style={s.emptyHistory}>No ballots submitted yet.</Text>:ballots.map((ballot)=>{const totals=ballot.contestants.map((person)=>({person,total:(ballot.scores[person.number]??[]).reduce((sum,value)=>sum+value,0)})).sort((a,b)=>b.total-a.total);const expanded=expandedBallot===ballot.id;const scoreCategories=ballot.categories.filter((category)=>category.kind==='score');return <View key={ballot.id} style={s.historyCard}><Pressable onPress={()=>setExpandedBallot(expanded?null:ballot.id)} style={s.historyCardHeader}><View style={{flex:1}}><Text style={s.historyDate}>{event.name}</Text><Text style={s.historySummary}>{new Date(ballot.submittedAt).toLocaleString()} · {ballot.submittedBy||'Anonymous judge'}</Text></View><Text style={s.historyChevron}>{expanded?'−':'+'}</Text></Pressable>{expanded&&<View style={s.historyDetails}><Text style={s.historySubhead}>SCORECARD</Text><ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.archiveTableWrap}><View style={s.archiveTable}><View style={s.archiveTableRow}><Text style={[s.archiveTableName,s.archiveTableHeader]}>CATEGORY</Text>{ballot.contestants.map((person)=><Text key={person.number} numberOfLines={2} style={[s.archiveTableCell,s.archiveTableHeader]}>{person.name}</Text>)}</View>{scoreCategories.map((category)=><View key={category.id} style={s.archiveTableRow}><Text numberOfLines={2} style={s.archiveTableName}>{category.name}</Text>{ballot.contestants.map((person)=><Text key={person.number} style={s.archiveTableCell}>{(ballot.scores[person.number]??[])[ballot.categories.indexOf(category)]||'–'}</Text>)}</View>)}</View></ScrollView><Text style={s.historySubhead}>AWARDS</Text>{ballot.categories.filter((category)=>category.kind==='award').map((award)=><View key={award.id} style={s.historyPerson}><Text style={s.historyPersonName}>{award.name}</Text><Text style={s.historyPersonScore}>{personNameForWinner(ballot,award.id)}</Text></View>)}<Text style={s.historySubhead}>LEADERBOARD</Text>{totals.map(({person,total},index)=><View key={person.number} style={s.historyPerson}><Text style={s.historyPersonName}>#{index+1} {person.name}</Text><Text style={s.historyPersonScore}>{total} pts</Text></View>)}</View>}</View>})}
+        {ballots.length===0?<Text style={s.emptyHistory}>No ballots submitted yet.</Text>:ballots.map((ballot)=>{const totals=ballot.contestants.map((person)=>({person,total:(ballot.scores[person.number]??[]).reduce((sum,value)=>sum+value,0)})).sort((a,b)=>b.total-a.total);const expanded=expandedBallot===ballot.id;const scoreCategories=ballot.categories.filter((category)=>category.kind==='score');return <View key={ballot.id} style={s.historyCard}><Pressable onPress={()=>setExpandedBallot(expanded?null:ballot.id)} style={s.historyCardHeader}><View style={{flex:1}}><Text style={s.historyDate}>{event.name}</Text><Text style={s.historySummary}>{new Date(ballot.submittedAt).toLocaleString()} · {ballot.submittedBy||'Anonymous judge'}{ballot.submittedTitle ? ` · ${ballot.submittedTitle}` : ''}</Text></View><Text style={s.historyChevron}>{expanded?'−':'+'}</Text></Pressable>{expanded&&<View style={s.historyDetails}><Text style={s.historySubhead}>SCORECARD</Text><ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.archiveTableWrap}><View style={s.archiveTable}><View style={s.archiveTableRow}><Text style={[s.archiveTableName,s.archiveTableHeader]}>CATEGORY</Text>{ballot.contestants.map((person)=><Text key={person.number} numberOfLines={2} style={[s.archiveTableCell,s.archiveTableHeader]}>{person.name}</Text>)}</View>{scoreCategories.map((category)=><View key={category.id} style={s.archiveTableRow}><Text numberOfLines={2} style={s.archiveTableName}>{category.name}</Text>{ballot.contestants.map((person)=><Text key={person.number} style={s.archiveTableCell}>{(ballot.scores[person.number]??[])[ballot.categories.indexOf(category)]||'–'}</Text>)}</View>)}</View></ScrollView><Text style={s.historySubhead}>AWARDS</Text>{ballot.categories.filter((category)=>category.kind==='award').map((award)=><View key={award.id} style={s.historyPerson}><Text style={s.historyPersonName}>{award.name}</Text><Text style={s.historyPersonScore}>{personNameForWinner(ballot,award.id)}</Text></View>)}<Text style={s.historySubhead}>LEADERBOARD</Text>{totals.map(({person,total},index)=><View key={person.number} style={s.historyPerson}><Text style={s.historyPersonName}>#{index+1} {person.name}</Text><Text style={s.historyPersonScore}>{total} pts</Text></View>)}</View>}</View>})}
       </ScrollView></SafeAreaView>
     </Modal>
   </ScrollView></SafeAreaView>;

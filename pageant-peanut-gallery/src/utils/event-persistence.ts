@@ -9,6 +9,7 @@ export type SubmittedBallot = {
   judgeId?: string;
   submittedAt: string;
   submittedBy?: string;
+  submittedTitle?: string;
   categories: EventCategory[];
   scores: Record<string, number[]>;
   contestants: Contestant[];
@@ -74,6 +75,7 @@ function toBallot(row: Record<string, unknown>): SubmittedBallot {
     judgeId: String(row.judge_id),
     submittedAt: String(row.submitted_at),
     submittedBy: String(row.judge_username ?? 'Judge'),
+    submittedTitle: typeof row.judge_title === 'string' ? row.judge_title : undefined,
     categories: row.categories as EventCategory[],
     contestants: row.contestants as Contestant[],
     scores: row.scores as Record<string, number[]>,
@@ -87,8 +89,11 @@ export async function loadEventBallots(eventId: string): Promise<SubmittedBallot
   return (data ?? []).map((row) => toBallot(row as Record<string, unknown>));
 }
 
-export async function submitEventBallot(eventId: string, judgeId: string, judgeUsername: string, ballot: Omit<SubmittedBallot, 'id' | 'eventId' | 'judgeId' | 'submittedAt' | 'submittedBy'>): Promise<SubmittedBallot> {
-  const { data, error } = await supabase.from('ballots').upsert({
+export async function submitEventBallot(eventId: string, judgeId: string, judgeUsername: string, ballot: Omit<SubmittedBallot, 'id' | 'eventId' | 'judgeId' | 'submittedAt' | 'submittedBy' | 'submittedTitle'>): Promise<SubmittedBallot> {
+  const { data: existing, error: lookupError } = await supabase.from('ballots')
+    .select('id').eq('event_id', eventId).eq('judge_id', judgeId).order('submitted_at', { ascending: false }).limit(1).maybeSingle();
+  if (lookupError) throw lookupError;
+  const payload = {
     event_id: eventId,
     judge_id: judgeId,
     judge_username: judgeUsername,
@@ -98,7 +103,11 @@ export async function submitEventBallot(eventId: string, judgeId: string, judgeU
     contestants: ballot.contestants,
     scores: ballot.scores,
     winners: ballot.winners,
-  }, { onConflict: 'event_id,judge_name_key' }).select('*').single();
+  };
+  const query = existing
+    ? supabase.from('ballots').update(payload).eq('id', existing.id)
+    : supabase.from('ballots').upsert(payload, { onConflict: 'event_id,judge_name_key' });
+  const { data, error } = await query.select('*').single();
   if (error) throw error;
   return toBallot(data as Record<string, unknown>);
 }
