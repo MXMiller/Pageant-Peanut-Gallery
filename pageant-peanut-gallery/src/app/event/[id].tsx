@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { defaultCategories, defaultContestants, type EventCategory, type PageantEvent } from '@/constants/events';
-import { loadUserEvent, subscribeToEvents, updateEventScorecard } from '@/utils/user-events';
+import { loadUserEvent, loadEditorEventIds, subscribeToEvents, updateEventScorecard } from '@/utils/user-events';
 import { loadEventDraft, saveEventDraft, loadEventBallots, submitEventBallot, subscribeToEventBallots, type EventDraft, type SubmittedBallot } from '@/utils/event-persistence';
 import { useAuth } from '@/utils/auth-context';
 import { loadJudgeName, saveJudgeName } from '@/utils/judge-name';
+import { loadUserProfile } from '@/utils/user-profile';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -32,6 +33,12 @@ export default function EventScorecardScreen() {
     else router.replace('/(tabs)');
   };
   const { user } = useAuth();
+  const [editableIds, setEditableIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!user || user.is_anonymous) { setEditableIds([]); return; }
+    void loadEditorEventIds(user.id).then(setEditableIds).catch(() => setEditableIds([]));
+  }, [user]);
+  const canEdit = !!user && !user.is_anonymous && !!eventId && (editableIds.includes(eventId));
   const [event, setEvent] = useState<PageantEvent | null>(null);
   const [contestants, setContestants] = useState(defaultContestants);
   const [categories, setCategories] = useState(defaultCategories);
@@ -70,7 +77,12 @@ export default function EventScorecardScreen() {
         setContestants(found.contestants.length ? found.contestants : defaultContestants);
         const ownSubmittedBallot = savedBallots.find((ballot) => ballot.judgeId === user.id);
         setScores(draft?.scores ?? ownSubmittedBallot?.scores ?? {}); setWinners(draft?.winners ?? ownSubmittedBallot?.winners ?? {});
-        setBallots(savedBallots); setJudgeName(loadJudgeName());
+        setBallots(savedBallots); setJudgeName(user.is_anonymous ? `Anonymous ${user.id.slice(0, 8)}` : loadJudgeName());
+        if (!user.is_anonymous) {
+          void loadUserProfile(user.id).then(profile => {
+            if (mounted) { setJudgeName(profile.username); saveJudgeName(profile.username); }
+          }).catch(() => undefined);
+        }
         setLoadedEventId(eventId);
       }).catch((value: unknown) => {
         if (mounted) setError(value instanceof Error ? value.message : 'Could not load this event.');
@@ -249,11 +261,11 @@ export default function EventScorecardScreen() {
 
   const submitBallot = async () => {
     if (!event || !user) return;
-    const submittingName = judgeName.trim();
+    const submittingName = user.is_anonymous ? `Anonymous ${user.id.slice(0, 8)}` : judgeName.trim();
     if (!submittingName) { setError('Enter your name to submit this ballot.'); return; }
     setSubmitting(true); setError('');
     try {
-      saveJudgeName(submittingName);
+      if (!user.is_anonymous) saveJudgeName(submittingName);
       const ballot = await submitEventBallot(event.id, user.id, submittingName, {
         categories: categories.map((category) => ({ ...category })),
         scores: Object.fromEntries(Object.entries(scores).map(([number, values]) => [number, [...values]])),
@@ -300,7 +312,7 @@ export default function EventScorecardScreen() {
   return <SafeAreaView style={[s.safe,{backgroundColor:'#FAF9F6'}]} edges={['top']}><ScrollView contentContainerStyle={[s.page,{backgroundColor:'#FAF9F6'}]} showsVerticalScrollIndicator={false}>
     <View style={s.top}><Pressable onPress={goBackToEvents} style={s.backButton}><Text style={s.backText}>‹ EVENTS</Text></Pressable><View><Text style={s.brand}>Peanut<Text style={{ color: gold }}> Gallery</Text></Text></View><Pressable accessibilityLabel="Share event link" onPress={()=>void shareEvent()} style={s.shareButton}><Text style={s.shareButtonText}>{shareCopied?'COPIED':'SHARE'}</Text></Pressable></View>
     <View style={[s.hero,{backgroundColor:'#151515',borderColor:gold}]}><View style={s.heroCopy}><Text style={[s.eyebrow,{color:gold}]}>{event.status} · OFFICIAL SCORECARD</Text><Text style={s.heroTitle}>{event.name}</Text><Text style={s.heroSub}>{event.subtitle}{'\n'}{event.venue} · absolutely no credentials required.</Text></View></View>
-    <View style={[s.sheetTop,compactScorecardHeader&&s.sheetTopCompact]}><View><Text style={s.kicker}>SCOREBOOK · SHEET 1</Text><Text style={s.sectionTitle}>Live judging ledger</Text></View><Pressable style={[s.addCategoryButton,{backgroundColor:gold,borderColor:gold}]} onPress={()=>setManageOpen(true)}><Text style={s.addCategoryText}>EDIT SCORECARD</Text></Pressable></View>
+    <View style={[s.sheetTop,compactScorecardHeader&&s.sheetTopCompact]}><View><Text style={s.kicker}>SCOREBOOK · SHEET 1</Text><Text style={s.sectionTitle}>Live judging ledger</Text></View>{(canEdit || (!!user && !user.is_anonymous && event.ownerId === user.id)) && <Pressable style={[s.addCategoryButton,{backgroundColor:gold,borderColor:gold}]} onPress={()=>setManageOpen(true)}><Text style={s.addCategoryText}>EDIT SCORECARD</Text></Pressable>}</View>
 
     <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.sheetScroll}><View style={s.sheetTable}>
       <View style={s.sheetRow}><View style={[s.sheetCell,s.cornerCell,{backgroundColor:gold}]}><Text style={s.cornerText}>#</Text></View><View style={[s.sheetCell,s.categoryHeader,{backgroundColor:'#F5EEDC'}]}><Text style={s.headerText}>CATEGORY</Text></View>{contestants.map((person,i)=><Pressable key={person.number} onPress={()=>{setActive(i);setSaved(false);}} style={[s.sheetCell,s.contestantHeader,i===active&&s.selectedHeader,i===active&&{backgroundColor:'#F5EEDC',borderBottomColor:'#D8CCAC'}]}><Text style={s.headerNumber}>{person.number}</Text><Text numberOfLines={1} style={s.headerName}>{person.name}</Text></Pressable>)}</View>
@@ -334,7 +346,7 @@ export default function EventScorecardScreen() {
       </ScrollView></KeyboardAvoidingView></SafeAreaView>
     </Modal>
     <Modal visible={submitOpen} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={()=>setSubmitOpen(false)}>
-      <View style={s.submitBackdrop}><View style={s.submitCard}><Text style={s.kicker}>{existingNameBallot?'RESUBMITTING BALLOT FOR':'SUBMITTING BALLOT FOR'}</Text><Text style={s.submitTitle}>{event.name}</Text><Text style={{fontSize:12,lineHeight:18,color:ink,marginTop:14}}>Ballot submissions are final. Are you sure? Submitting again under this name will replace the previous ballot.</Text><Text style={[s.kicker,{marginTop:16}]}>YOUR NAME ON THIS BALLOT</Text><TextInput value={judgeName} onChangeText={(name)=>{setJudgeName(name);saveJudgeName(name);}} autoCapitalize="words" autoCorrect={false} maxLength={60} placeholder="Enter your name" placeholderTextColor={muted} style={s.submitNameInput}/>{Boolean(error)&&<Text accessibilityRole="alert" style={{color:'#9C3535',fontSize:11,marginTop:8}}>{error}</Text>}<View style={s.submitActions}><Pressable onPress={()=>setSubmitOpen(false)} style={s.submitCancel}><Text style={s.submitCancelText}>CANCEL</Text></Pressable><Pressable disabled={submitting||!judgeName.trim()} onPress={()=>void submitBallot()} style={[s.submitConfirm,(submitting||!judgeName.trim())&&{opacity:.6}]}>{submitting?<ActivityIndicator color={ink}/>:<Text style={s.submitConfirmText}>{existingNameBallot?'CONFIRM RESUBMIT':'CONFIRM BALLOT'}</Text>}</Pressable></View></View></View>
+      <View style={s.submitBackdrop}><View style={s.submitCard}><Text style={s.kicker}>{existingNameBallot?'RESUBMITTING BALLOT FOR':'SUBMITTING BALLOT FOR'}</Text><Text style={s.submitTitle}>{event.name}</Text><Text style={{fontSize:12,lineHeight:18,color:ink,marginTop:14}}>Ballot submissions are final. Are you sure? Submitting again under this name will replace the previous ballot.</Text>{!user?.is_anonymous && <><Text style={[s.kicker,{marginTop:16}]}>YOUR NAME ON THIS BALLOT</Text><TextInput value={judgeName} onChangeText={(name)=>{setJudgeName(name);saveJudgeName(name);}} autoCapitalize="words" autoCorrect={false} maxLength={60} placeholder="Enter your name" placeholderTextColor={muted} style={s.submitNameInput}/></>}{Boolean(error)&&<Text accessibilityRole="alert" style={{color:'#9C3535',fontSize:11,marginTop:8}}>{error}</Text>}<View style={s.submitActions}><Pressable onPress={()=>setSubmitOpen(false)} style={s.submitCancel}><Text style={s.submitCancelText}>CANCEL</Text></Pressable><Pressable disabled={submitting||(!user?.is_anonymous&&!judgeName.trim())} onPress={()=>void submitBallot()} style={[s.submitConfirm,(submitting||(!user?.is_anonymous&&!judgeName.trim()))&&{opacity:.6}]}>{submitting?<ActivityIndicator color={ink}/>:<Text style={s.submitConfirmText}>{existingNameBallot?'CONFIRM RESUBMIT':'CONFIRM BALLOT'}</Text>}</Pressable></View></View></View>
     </Modal>
     <Modal visible={historyOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setHistoryOpen(false)}>
       <SafeAreaView style={s.modalSafe}><ScrollView contentContainerStyle={s.modalPage}>

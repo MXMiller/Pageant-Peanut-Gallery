@@ -100,3 +100,32 @@ export function subscribeToEvents(onChange: () => void) {
 export function mapEventRow(row: EventRow): PageantEvent {
   return toPageantEvent(row);
 }
+
+export async function loadEditorEventIds(userId: string): Promise<string[]> {
+  const { data, error } = await supabase.from('event_editors').select('event_id').eq('user_id', userId);
+  if (error) throw error;
+  return (data ?? []).map(row => String(row.event_id));
+}
+
+export async function loadEventEditors(eventId: string): Promise<{ id: string; username: string }[]> {
+  const { data, error } = await supabase.from('event_editors').select('user_id').eq('event_id', eventId);
+  if (error) throw error;
+  const ids = (data ?? []).map(row => String(row.user_id));
+  if (!ids.length) return [];
+  const profiles = await supabase.from('profiles').select('id, username').in('id', ids);
+  if (profiles.error) throw profiles.error;
+  return (profiles.data ?? []) as { id: string; username: string }[];
+}
+
+export async function addEventEditor(eventId: string, username: string): Promise<void> {
+  const { data, error } = await supabase.from('profiles').select('id').eq('username', username.trim()).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('No account with that username was found.');
+  const result = await supabase.from('event_editors').insert({ event_id: eventId, user_id: data.id });
+  if (result.error) throw result.error;
+}
+
+export async function removeEventEditor(eventId: string, userId: string): Promise<void> {
+  const { error } = await supabase.from('event_editors').delete().eq('event_id', eventId).eq('user_id', userId);
+  if (error) throw error;
+}

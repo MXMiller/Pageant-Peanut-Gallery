@@ -21,6 +21,6 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
   const { error } = await supabase.from('profiles').update({
     username: profile.username,
     title: profile.title,
-  }).eq('id', profile.id);
+  }).eq('id', profile.id).select('id').single();
   if (error) throw error;
 }

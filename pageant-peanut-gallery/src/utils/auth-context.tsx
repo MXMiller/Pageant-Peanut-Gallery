@@ -8,6 +8,7 @@ type AuthState = {
   loading: boolean;
   error: string;
   retry: () => Promise<void>;
+  signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -48,13 +49,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, [ensureGuestSession]);
 
+  const signOut = useCallback(async () => {
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+    if (signOutError) throw signOutError;
+    await ensureGuestSession();
+  }, [ensureGuestSession]);
+
   const value = useMemo<AuthState>(() => ({
     session,
     user: session?.user ?? null,
     loading,
     error,
     retry: ensureGuestSession,
-  }), [session, loading, error, ensureGuestSession]);
+    signOut,
+  }), [session, loading, error, ensureGuestSession, signOut]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

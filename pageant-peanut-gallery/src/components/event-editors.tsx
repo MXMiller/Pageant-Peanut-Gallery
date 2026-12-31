@@ -1,0 +1,27 @@
+import { useEffect, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { addEventEditor, loadEventEditors, removeEventEditor } from '@/utils/user-events';
+
+export default function EventEditors({ eventId }: { eventId: string }) {
+  const [editors, setEditors] = useState<{ id: string; username: string }[]>([]);
+  const [name, setName] = useState('');
+  const [message, setMessage] = useState('');
+  const refresh = async () => setEditors(await loadEventEditors(eventId));
+  useEffect(() => { void refresh().catch(() => setMessage('Could not load editors.')); }, [eventId]);
+  const change = async (id?: string) => {
+    setMessage('');
+    try {
+      if (id) await removeEventEditor(eventId, id);
+      else { await addEventEditor(eventId, name); setName(''); }
+      await refresh();
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not update editors. Check the username.'); }
+  };
+  return <View style={{gap:8,marginTop:20}}>
+    <Text style={{fontWeight:'800',color:'#151515'}}>Event editors</Text>
+    <Text style={{fontSize:12,color:'#776E5B'}}>Add an account by username to let them edit this event and its scorecard.</Text>
+    <TextInput value={name} onChangeText={setName} placeholder="Username" autoCapitalize="none" style={{height:44,borderWidth:1,borderColor:'#D8CCAC',paddingHorizontal:10,borderRadius:5}} />
+    <Pressable disabled={!name.trim()} onPress={()=>void change()}><Text style={{color:'#8B6A1E',fontWeight:'800'}}>ADD EDITOR</Text></Pressable>
+    {editors.map(editor=><View key={editor.id} style={{flexDirection:'row',justifyContent:'space-between'}}><Text>{editor.username}</Text><Pressable onPress={()=>void change(editor.id)}><Text style={{color:'#9C3535'}}>Remove</Text></Pressable></View>)}
+    {Boolean(message)&&<Text accessibilityRole="alert" style={{color:'#9C3535'}}>{message}</Text>}
+  </View>;
+}
