@@ -180,3 +180,14 @@ export async function loadOrganizedEvents(userId: string): Promise<PageantEvent[
   if (error) throw error;
   return [...events, ...(data ?? []).map(row => toPageantEvent(row as EventRow))];
 }
+
+export async function loadJudgedEvents(userId: string): Promise<PageantEvent[]> {
+  const { data: assignments, error } = await supabase.from('event_judges').select('event_id').eq('user_id', userId);
+  if (error) throw error;
+  const ids = (assignments ?? []).map(row => String(row.event_id));
+  if (!ids.length) return [];
+  const { data, error: eventsError } = await supabase.from('events')
+    .select('id, owner_id, name, subtitle, venue, status, color, categories, contestants').in('id', ids);
+  if (eventsError) throw eventsError;
+  return (data ?? []).map(row => toPageantEvent(row as EventRow));
+}

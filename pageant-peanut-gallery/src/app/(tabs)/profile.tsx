@@ -5,7 +5,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/utils/auth-context';
 import type { PageantEvent } from '@/constants/events';
-import { loadOrganizedEvents } from '@/utils/user-events';
+import { loadOrganizedEvents, loadJudgedEvents } from '@/utils/user-events';
 import { loadMyBallots, type ArchivedBallot } from '@/utils/event-persistence';
 import { loadUserProfile, saveUserProfile, type UserProfile } from '@/utils/user-profile';
 import { saveJudgeName } from '@/utils/judge-name';
@@ -35,15 +35,21 @@ export default function ProfileScreen() {
   const refresh = useCallback(async () => {
     if (!user) return;
     try {
-      const [savedProfile, savedBallots, organizedEvents] = await Promise.all([
+      const [savedProfile, savedBallots, organizedEvents, judgedEvents] = await Promise.all([
         loadUserProfile(user.id), loadMyBallots(user.id),
         user.is_anonymous ? Promise.resolve([]) : loadOrganizedEvents(user.id),
+        user.is_anonymous ? Promise.resolve([]) : loadJudgedEvents(user.id),
       ]);
+      // loadMyBallots returns newest submissions first.
+      const latestBallots = Array.from(savedBallots.reduce((byEvent, entry) => {
+        if (!byEvent.has(entry.event.id)) byEvent.set(entry.event.id, entry);
+        return byEvent;
+      }, new Map<string, ArchivedBallot>()).values());
       const savedName = user.is_anonymous ? 'Anonymous judge' : savedProfile.username;
       if (!user.is_anonymous) saveJudgeName(savedName);
-      setProfile(savedProfile); setDraft(savedProfile); setJudgeName(savedName); setDraftName(savedName); setBallots(savedBallots); setRoleEvents({
+      setProfile(savedProfile); setDraft(savedProfile); setJudgeName(savedName); setDraftName(savedName); setBallots(latestBallots); setRoleEvents({
         organized: organizedEvents,
-        judged: savedBallots.filter(({ ballot }) => ballot.submittedTitle === 'Official Judge').map(({ event }) => event),
+        judged: judgedEvents,
       }); setError('');
     } catch (value) {
       setError(value instanceof Error ? value.message : 'Could not load your profile.');
@@ -81,12 +87,9 @@ export default function ProfileScreen() {
     <View style={s.profileCard}><View style={s.avatar}><Text style={s.initial}>{(judgeName[0] || 'P').toUpperCase()}</Text></View><View style={s.profileInfo}><Text style={s.username}>{judgeName || 'Choose your ballot name'}</Text><Text style={s.profileCaption}>Unofficially judging pageants since today.</Text></View></View>
     {hasAccount ? <Pressable onPress={()=>void signOut().catch(()=>setError('Could not sign out. Please try again.'))} style={s.signOutButton}><Text style={s.signOutText}>SIGN OUT</Text></Pressable> : <><Text style={s.anonymousNote}>You can view events and submit anonymous ballots without an account. Create an account to manage events and access your profile across devices.</Text><View style={s.accountActions}><Link href="/sign-in" asChild><Pressable style={s.editButton}><Text style={s.editText}>SIGN IN</Text></Pressable></Link><Link href="/create-account" asChild><Pressable style={s.editButton}><Text style={s.editText}>CREATE ACCOUNT</Text></Pressable></Link></View></>}
     {Boolean(error) && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-    {hasAccount && <>
-      <ProfileEventList title="Events organized" events={roleEvents.organized} empty="Events you organize will appear here." />
-      <ProfileEventList title="Events judged" events={roleEvents.judged} empty="Events where you submitted a ballot as an official judge will appear here." />
-    </>}
-    <View style={s.sectionHead}><View><Text style={s.sectionTitle}>Submitted ballots</Text></View><Text style={s.count}>{ballots.length}</Text></View>
-    {ballots.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>No ballots yet</Text><Text style={s.emptyText}>Your submitted event ballots will appear here.</Text></View> : ballots.map(({ event, ballot }) => <Link key={ballot.id} href={{ pathname: '/event/[id]', params: { id: event.id } }} asChild><Pressable style={s.ballotCard}><View style={s.ballotTop}><Text style={s.ballotDate}>{new Date(ballot.submittedAt).toLocaleDateString()}</Text><Text style={s.open}>OPEN EVENT →</Text></View><Text style={s.ballotEvent}>{event.name}</Text><Text style={s.byline}>Submitted by {ballot.submittedBy || profile?.username}{ballot.submittedTitle ? ` · ${ballot.submittedTitle}` : ''}</Text><View style={s.ballotStats}><Text style={s.stat}>{ballot.contestants.length} contestants</Text><Text style={s.statDot}>·</Text><Text style={s.stat}>{ballot.categories.filter((category) => category.kind === 'score').length} categories</Text><Text style={s.statDot}>·</Text><Text style={s.stat}>{ballot.categories.filter((category) => category.kind === 'award').length} awards</Text></View></Pressable></Link>)}
+    {hasAccount && <ProfileEventList title="Events organized" events={roleEvents.organized} empty="Events you organize will appear here." />}
+    {hasAccount && <ProfileEventList title="Events judged" events={roleEvents.judged} empty="Events where you are an Official Judge will appear here." />}
+    <ProfileEventList title="Other ballots" events={ballots.filter(({ event }) => !roleEvents.judged.some(judged => judged.id === event.id)).map(({ event }) => event)} empty="Ballots for events where you are not an Official Judge will appear here." />
   </ScrollView>
   <Modal visible={editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(false)}><SafeAreaView style={s.modalSafe}><ScrollView contentContainerStyle={s.modalPage}><View style={s.sectionHead}><View><Text style={s.kicker}>PROFILE SETTINGS</Text><Text style={s.sectionTitle}>Edit profile</Text></View><Pressable onPress={() => setEditing(false)}><Text style={s.cancel}>CANCEL</Text></Pressable></View><Text style={s.fieldLabel}>USERNAME</Text><TextInput autoCapitalize="none" value={draftName} onChangeText={setDraftName} placeholder="Username" style={s.field}/>{Boolean(error) && <Text style={s.error}>{error}</Text>}<Pressable disabled={saving} onPress={save} style={[s.saveButton, saving && { opacity: 0.6 }]}>{saving ? <ActivityIndicator color={ink}/> : <Text style={s.saveText}>SAVE PROFILE</Text>}</Pressable><View style={s.resetSection}><Text style={s.fieldLabel}>PASSWORD</Text><Text style={s.anonymousNote}>Send a reset link to {user?.email}.</Text><Pressable disabled={resetting} onPress={() => void requestReset()} style={s.resetButton}>{resetting ? <ActivityIndicator color={ink}/> : <Text style={s.saveText}>EMAIL PASSWORD RESET LINK</Text>}</Pressable>{!!resetMessage && <Text accessibilityRole="alert" style={s.anonymousNote}>{resetMessage}</Text>}</View></ScrollView></SafeAreaView></Modal>
   </SafeAreaView>;
