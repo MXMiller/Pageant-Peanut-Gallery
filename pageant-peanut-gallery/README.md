@@ -50,3 +50,11 @@ Judges can search all events, open the event scorecard, enter a name, and submit
 Event creators are Event Organizers. Existing event editors retain organizer access. Organizers can manage Official Judges by username in the event editor. Everyone else is in the Peanut Gallery. Roles are scoped to each event and recorded on ballots when submitted. Profile titles no longer control roles.
 
 Apply the migrations in `supabase/migrations/`, including `20261231200714_event_scoped_roles.sql`, before deploying the updated app.
+
+## Event QR codes and text filtering
+
+Use **QR** on an event page to display a code linking directly to that event. On the web, the code uses the current website's origin, so share it from the deployed site for public access.
+
+All ballots use one scorecard and leaderboard. The Supabase text filter blocks listed offensive words in profile and event text. It also catches some common substitutions and can miss other offensive content or flag innocent text. Review the word list in the migration as needed.
+
+Apply all migrations in order, including the follow-up that removes the judging split, before deploying this version. If the earlier judging migration was already applied, the follow-up removes its restrictions and combines categories into the single scorecard. Scores previously removed by the earlier migration cannot be recovered automatically.

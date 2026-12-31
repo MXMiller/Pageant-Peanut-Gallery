@@ -1,3 +1,4 @@
+import { authErrorMessage } from '@/utils/auth-redirect';
 import { Link } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
@@ -70,7 +71,7 @@ export default function EventsScreen() {
       await refresh();
       setFormOpen(false);
     } catch (value) {
-      setError(value instanceof Error ? value.message : 'Could not save this event.');
+      setError(authErrorMessage(value, 'Could not save this event.'));
     } finally { setBusy(false); }
   };
 
