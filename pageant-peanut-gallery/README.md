@@ -60,7 +60,7 @@ All ballots use one scorecard and leaderboard. The Supabase text filter blocks l
 Apply all migrations in order, including the follow-up that removes the judging split, before deploying this version. If the earlier judging migration was already applied, the follow-up removes its restrictions and combines categories into the single scorecard. Scores previously removed by the earlier migration cannot be recovered automatically.
 
 ### To-do:
-- A way to distinguish between the official categories with an official leaderboard and unofficial categories with an unofficial leaderboard. The user who made the event can edit official categories and contestants. Smooth Peanut gallery and Crunchy Peanut Gallery.
+- A way to distinguish between the official categories with an official leaderboard and unofficial categories with an unofficial leaderboard. The user who made the event can edit official categories and contestants. (Smooth Peanut gallery and Crunchy Peanut Gallery?)
 - Google-maps integration for event locations. 
 - Getting event info from third party API's? 
 - $10 fee to vote on official categories. Fundraiser for a special scholarship. 
