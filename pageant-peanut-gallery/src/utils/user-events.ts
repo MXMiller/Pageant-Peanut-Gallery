@@ -163,3 +163,20 @@ export async function removeEventJudge(eventId: string, userId: string): Promise
   if (error) throw error;
   if (!data) throw new Error('Could not remove this judge.');
 }
+
+export async function loadOrganizedEvents(userId: string): Promise<PageantEvent[]> {
+  const [owned, editors] = await Promise.all([
+    supabase.from('events').select('id, owner_id, name, subtitle, venue, status, color, categories, contestants').eq('owner_id', userId),
+    supabase.from('event_editors').select('event_id').eq('user_id', userId),
+  ]);
+  if (owned.error) throw owned.error;
+  if (editors.error) throw editors.error;
+  const events = (owned.data ?? []).map(row => toPageantEvent(row as EventRow));
+  const ownedIds = new Set(events.map(event => event.id));
+  const ids = (editors.data ?? []).map(row => String(row.event_id)).filter(id => !ownedIds.has(id));
+  if (!ids.length) return events;
+  const { data, error } = await supabase.from('events')
+    .select('id, owner_id, name, subtitle, venue, status, color, categories, contestants').in('id', ids);
+  if (error) throw error;
+  return [...events, ...(data ?? []).map(row => toPageantEvent(row as EventRow))];
+}

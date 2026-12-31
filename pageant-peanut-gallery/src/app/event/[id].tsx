@@ -1,3 +1,4 @@
+import { formatEventDateTime } from '@/utils/event-date-time';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -325,7 +326,7 @@ export default function EventScorecardScreen() {
 
   return <SafeAreaView style={[s.safe,{backgroundColor:'#FAF9F6'}]} edges={['top']}><ScrollView contentContainerStyle={[s.page,{backgroundColor:'#FAF9F6'}]} showsVerticalScrollIndicator={false}>
     <View style={s.top}><Pressable onPress={goBackToEvents} style={s.backButton}><Text style={s.backText}>‹ EVENTS</Text></Pressable><View><Text style={s.brand}>Peanut<Text style={{ color: gold }}> Gallery</Text></Text></View><Pressable accessibilityLabel="Share event link" onPress={()=>void shareEvent()} style={s.shareButton}><Text style={s.shareButtonText}>SHARE</Text></Pressable></View>
-    <View style={[s.hero,{backgroundColor:'#151515',borderColor:gold}]}><View style={s.heroCopy}><Text style={[s.eyebrow,{color:gold}]}>{event.status} · OFFICIAL SCORECARD</Text><Text style={s.heroTitle}>{event.name}</Text><Text style={s.heroSub}>{event.subtitle}{'\n'}{event.venue} · absolutely no credentials required.</Text><View style={s.eventRoleBadge}><Text style={s.eventRoleName}>{judgeTitle === 'Peanut Gallery' ? 'You are in the Peanut Gallery' : judgeTitle ? `You are an ${judgeTitle}` : roleError ? 'Role unavailable' : 'Loading role…'}</Text></View></View></View>
+    <View style={[s.hero,{backgroundColor:'#151515',borderColor:gold}]}><View style={s.heroCopy}><Text style={[s.eyebrow,{color:gold}]}>{event.status} · OFFICIAL SCORECARD</Text><Text style={s.heroTitle}>{event.name}</Text><Text style={s.heroSub}>{formatEventDateTime(event.subtitle)}{'\n'}{event.venue}</Text><View style={s.eventRoleBadge}><Text style={s.eventRoleName}>{judgeTitle === 'Peanut Gallery' ? 'You are in the Peanut Gallery' : judgeTitle ? `You are an ${judgeTitle}` : roleError ? 'Role unavailable' : 'Loading role…'}</Text></View></View></View>
     <View style={[s.sheetTop,compactScorecardHeader&&s.sheetTopCompact]}><View><Text style={s.kicker}>SCOREBOOK · SHEET 1</Text><Text style={s.sectionTitle}>Live judging ledger</Text></View>{(!user || user.is_anonymous || canEdit || event.ownerId === user.id) && <Pressable style={[s.addCategoryButton,{backgroundColor:gold,borderColor:gold}]} onPress={()=>user && !user.is_anonymous ? setManageOpen(true) : showAccountPrompt()}><Text style={s.addCategoryText}>EDIT SCORECARD</Text></Pressable>}</View>
 
     <View onLayout={event => setLedgerWidth(event.nativeEvent.layout.width)}><ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.sheetScroll}><View style={s.sheetTable}>
