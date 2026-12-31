@@ -17,5 +17,5 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   item: { flex: 1, minWidth: 110, gap: 4 },
   label: { color: '#776E5B', fontSize: 12 },
-  field: { minHeight: 44, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D8CCAC', borderRadius: 6, paddingHorizontal: 10, color: '#151515' },
+  field: { minHeight: 44, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D8CCAC', borderRadius: 6, paddingHorizontal: 10, fontSize: 12, color: '#151515' },
 });
